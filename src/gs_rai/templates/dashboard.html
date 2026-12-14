@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GS Risk Appetite Indicator (RAI) — Project Christian</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230E3B66'/%3E%3Cpath d='M5 22 L12 13 L18 17 L27 8' fill='none' stroke='%23EF7D22' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     /* NOTE: Zero root-level color fallback declarations in CSS per Antigravity host theme rules.
@@ -38,8 +39,8 @@
     .text-fg { color: var(--foreground); }
     .tab-btn {
       position: relative;
-      padding: 10px 14px;
-      font-size: 13px;
+      padding: 10px 11px;
+      font-size: 12.5px;
       font-weight: 600;
       color: var(--muted-foreground);
       white-space: nowrap;
@@ -234,9 +235,9 @@
       <nav class="flex items-center gap-1 overflow-x-auto -mb-px" aria-label="Dashboard sections">
         <button class="tab-btn active" data-tab="tab-pcs" onclick="switchTab('tab-pcs')">1. Principal Components</button>
         <button class="tab-btn" data-tab="tab-headline" onclick="switchTab('tab-headline')">2. Headline RAI &amp; Subindices</button>
-        <button class="tab-btn" data-tab="tab-components" onclick="switchTab('tab-components')">3. 27-Component Breakdown</button>
-        <button class="tab-btn" data-tab="tab-cross-asset" onclick="switchTab('tab-cross-asset')">4. Cross-Asset Betas &amp; Contrarian</button>
-        <button class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit')">5. Calibration &amp; Data Audit</button>
+        <button class="tab-btn" data-tab="tab-components" onclick="switchTab('tab-components')">3. 27 Components</button>
+        <button class="tab-btn" data-tab="tab-cross-asset" onclick="switchTab('tab-cross-asset')">4. Cross-Asset &amp; Contrarian</button>
+        <button class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit')">5. Calibration &amp; Audit</button>
       </nav>
     </div>
   </header>
@@ -1014,6 +1015,9 @@
           const yr = dates[i].slice(0, 4);
           if (yr !== lastYear) { candidates.push({ idx: i, label: yr }); lastYear = yr; }
         }
+        if (candidates.length >= 2 && (candidates[1].idx - candidates[0].idx) / n < 0.07) {
+          candidates.shift();
+        }
         const stride = Math.max(1, Math.ceil(candidates.length / maxTicks));
         for (let i = 0; i < candidates.length; i += stride) ticks.push(candidates[i]);
       } else {
@@ -1219,8 +1223,9 @@
           const x = xOf(idx);
           const col = ev.tone === "bullish" ? cssVar("--success") : ev.tone === "caution" ? cssVar("--warning") : cssVar("--error");
           svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${col}" stroke-width="1" stroke-dasharray="2,3" stroke-opacity="0.55" />`;
-          if (x - lastLabelX > 105 && x > padL + 40 && x < W - padR - 45) {
-            svg += `<text x="${(x + 4).toFixed(1)}" y="${padT + 11}" fill="${col}" font-weight="600" style="font-size:12px;">${escapeHtml(ev.label.slice(0, 18))}</text>`;
+          if (x - lastLabelX > 140 && x > padL + 35 && x < W - padR - 85) {
+            const cleanLbl = ev.label.split("/")[0].replace(/\s+Shock$/i, "").trim().slice(0, 17);
+            svg += `<text x="${(x + 4).toFixed(1)}" y="${padT + 11}" fill="${col}" font-weight="600" style="font-size:12px;">${escapeHtml(cleanLbl)}</text>`;
             lastLabelX = x;
           }
         });
@@ -1605,7 +1610,7 @@
       }).sort((a, b) => b.total - a.total);
 
       const W = Math.max(540, wrap.clientWidth || 960);
-      const H = 315, padL = 42, padR = 16, padT = 16, padB = 98;
+      const H = 315, padL = 72, padR = 16, padT = 16, padB = 98;
       const plotW = W - padL - padR, plotH = H - padT - padB;
       const yOf = v => padT + ((100 - v) / 100) * plotH;
       const barSlot = plotW / rows.length;
@@ -1770,7 +1775,7 @@
         const cx = xOf(vx), cy = yOf(vy);
         const col = groupColor(a.group);
         svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${col}" stroke="${cssVar("--card")}" stroke-width="1.2" data-idx="${idx}" class="ts-dot" style="cursor:pointer;" />`;
-        const overlaps = placed.some(p => Math.abs(p.x - cx) < 42 && Math.abs(p.y - cy) < 14);
+        const overlaps = placed.some(p => Math.abs(p.x - cx) < 54 && Math.abs(p.y - cy) < 16);
         if (!overlaps) {
           const anchor = cx > W - padR - 50 ? "end" : "start";
           const dx = anchor === "end" ? -7 : 7;
