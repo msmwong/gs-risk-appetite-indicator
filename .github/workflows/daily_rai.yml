@@ -100,7 +100,7 @@ jobs:
             echo "No state or dashboard changes to commit."
           else
             git commit -m "chore(daily): refresh GS RAI dashboard & alert state [skip ci]"
-            git pull --rebase -X ours origin main
+            git pull --rebase --autostash -X ours origin main
             git push origin main
           fi
 

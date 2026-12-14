@@ -84,15 +84,17 @@ jobs:
 
           gs-rai weekly --mode "$MODE" --to "$RECIPIENT" $EXTRA_FLAGS
 
-      - name: Commit updated alert history state if changed
+      - name: Commit updated alert history state and dashboard if changed
         run: |
           git config user.name "gs-rai-bot"
           git config user.email "gs-rai-bot@users.noreply.github.com"
+          mkdir -p data/state dist
           git add -f data/state/*.json 2>/dev/null || true
+          git add dist/gs_rai_dashboard.html dist/index.html 2>/dev/null || true
           if git diff --staged --quiet; then
-            echo "No state changes to commit."
+            echo "No state or dashboard changes to commit."
           else
             git commit -m "chore(weekly): record GS RAI weekly briefing state [skip ci]"
-            git pull --rebase -X ours origin main
+            git pull --rebase --autostash -X ours origin main
             git push origin main
           fi
