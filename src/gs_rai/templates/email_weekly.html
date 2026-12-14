@@ -1,0 +1,423 @@
+{# GS Risk Appetite Indicator (GS RAI) — Monday 07:30 AM HKT Weekly Institutional Briefing (Table-Based Inline CSS) #}
+{%- macro fmt_signed(val, dp=2, suffix='') -%}
+  {%- if val is none -%}—{%- elif val is number -%}{{ ("%+." ~ dp ~ "f")|format(val) }}{{ suffix }}{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro fmt_num(val, dp=2, suffix='') -%}
+  {%- if val is none -%}—{%- elif val is number -%}{{ ("%." ~ dp ~ "f")|format(val) }}{{ suffix }}{%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro fmt_pctile(val) -%}
+  {%- if val is none -%}—{%- elif val is number -%}
+    {%- set n = val | round(0) | int -%}
+    {%- set m100 = n % 100 -%}
+    {%- if m100 in [11, 12, 13] -%}{{ n }}th
+    {%- elif n % 10 == 1 -%}{{ n }}st
+    {%- elif n % 10 == 2 -%}{{ n }}nd
+    {%- elif n % 10 == 3 -%}{{ n }}rd
+    {%- else -%}{{ n }}th{%- endif -%}
+  {%- else -%}{{ val }}{%- endif -%}
+{%- endmacro -%}
+{%- macro delta_color(val, dark=false) -%}
+  {%- if val is none or (val is not number) -%}{{ '#94A3B8' if dark else '#64748B' }}
+  {%- elif val > 0 -%}{{ '#34D399' if dark else '#15803D' }}
+  {%- elif val < 0 -%}{{ '#F87171' if dark else '#B91C1C' }}
+  {%- else -%}{{ '#94A3B8' if dark else '#64748B' }}{%- endif -%}
+{%- endmacro -%}
+
+{%- set hl = headline if headline is defined and headline else {} -%}
+{%- set tone = (hl.regime_tone | default('neutral', true)) | lower -%}
+{%- set tone_dark_bg = '#0F2E22' if tone == 'bullish' else ('#3B280D' if tone == 'caution' else ('#3B1219' if tone == 'bearish' else '#1E293B')) -%}
+{%- set tone_dark_bd = '#1F6E4A' if tone == 'bullish' else ('#92400E' if tone == 'caution' else ('#991B1B' if tone == 'bearish' else '#334155')) -%}
+{%- set tone_dark_fg = '#34D399' if tone == 'bullish' else ('#FBBF24' if tone == 'caution' else ('#F87171' if tone == 'bearish' else '#CBD5E1')) -%}
+{%- set tone_glyph = '&#9650;' if tone == 'bullish' else ('&#9670;' if tone == 'caution' else ('&#9660;' if tone == 'bearish' else '&#9679;')) -%}
+{%- set pc_defaults = ['#0E3B66', '#8ABAE0', '#EF7D22', '#8C96A5'] -%}
+{%- set mr = macro_regime if macro_regime is defined and macro_regime else {} -%}
+{%- set cc = contrarian_context if contrarian_context is defined and contrarian_context else {} -%}
+{%- set dash_href = dashboard_url if (dashboard_url is defined and dashboard_url) else 'https://msmwong.github.io/gs-risk-appetite-indicator/' -%}
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title>GS Risk Appetite Indicator — Weekly Briefing ({{ report_date | default('Latest', true) }})</title>
+</head>
+<body style="margin:0;padding:0;background-color:#EEF2F6;color:#0B1F3A;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;">
+  <!-- Inbox Preheader -->
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#EEF2F6;">
+    GS RAI Weekly Briefing ({{ report_date | default('', true) }}): Headline {{ fmt_signed(hl.value) }} ({{ fmt_signed(hl.wow_delta) }} WoW, {{ fmt_pctile(hl.percentile_5y) }} 5Y) | Regime: {{ hl.regime_label | default('Neutral', true) }} | Macro: {{ mr.label | default('', true) }}.
+  </div>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EEF2F6;margin:0;padding:20px 10px;">
+    <tr>
+      <td align="center" valign="top">
+        <!-- Main 640px Institutional Marquee Container -->
+        <table role="presentation" width="640" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;background-color:#FFFFFF;border:1px solid #D5DEE8;border-radius:8px;overflow:hidden;border-collapse:separate;">
+
+          <!-- 1. MARQUEE NAVY MASTHEAD BANNER -->
+          <tr>
+            <td style="background-color:#0B1F3A;padding:22px 24px 20px 24px;border-bottom:3px solid #8ABAE0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td valign="top">
+                    <div style="font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#8ABAE0;">
+                      GS RISK APPETITE INDICATOR &middot; WEEKLY MACRO BRIEFING
+                    </div>
+                    <div style="font-size:21px;line-height:27px;font-weight:700;letter-spacing:-0.3px;color:#FFFFFF;margin-top:6px;">
+                      Cross-Asset Risk Appetite &amp; PCA Update
+                    </div>
+                    <div style="font-size:12px;line-height:17px;color:#A8BDD4;margin-top:6px;">
+                      Monday 07:30 HKT Dispatch &nbsp;&bull;&nbsp; As-Of: <strong style="color:#FFFFFF;">{{ report_date | default('—', true) }}</strong> &nbsp;&bull;&nbsp; Generated: {{ generated_hkt | default('—', true) }}
+                    </div>
+                  </td>
+                  <td align="right" valign="top" style="padding-left:10px;white-space:nowrap;">
+                    <span style="display:inline-block;background-color:#132E52;border:1px solid #8ABAE0;border-radius:4px;padding:5px 9px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;font-weight:700;color:#FFFFFF;letter-spacing:0.5px;">
+                      GS RAI &middot; 27 COMP
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 2. HEADLINE RAI & MOMENTUM EXECUTIVE HERO PANEL -->
+          <tr>
+            <td style="padding:20px 24px 14px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#0F2747;border:1px solid #1C3B63;border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <!-- Left: Headline RAI Level & Regime -->
+                        <td width="56%" valign="top" style="padding-right:14px;border-right:1px solid #1F4068;">
+                          <div style="font-size:10px;line-height:14px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#8ABAE0;">
+                            HEADLINE RISK APPETITE INDICATOR
+                          </div>
+                          <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:6px;">
+                            <tr>
+                              <td valign="baseline" style="padding-right:10px;">
+                                <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:32px;line-height:36px;font-weight:700;color:#FFFFFF;">{{ fmt_signed(hl.value) }}</span>
+                              </td>
+                              <td valign="baseline">
+                                <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:{{ delta_color(hl.wow_delta, true) }};">
+                                  {{ fmt_signed(hl.wow_delta) }} <span style="font-size:11px;font-weight:400;color:#A8BDD4;">WoW</span>
+                                </span>
+                              </td>
+                            </tr>
+                          </table>
+                          <div style="margin-top:8px;">
+                            <span style="display:inline-block;padding:3px 9px;border-radius:4px;background-color:{{ tone_dark_bg }};border:1px solid {{ tone_dark_bd }};color:{{ tone_dark_fg }};font-size:11px;font-weight:700;letter-spacing:0.4px;">
+                              {{ tone_glyph }} {{ hl.regime_label | default('Neutral Regime', true) }}
+                            </span>
+                          </div>
+                        </td>
+
+                        <!-- Right: Momentum & 5Y Percentile -->
+                        <td width="44%" valign="top" style="padding-left:14px;">
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                            <tr>
+                              <td style="padding-bottom:10px;border-bottom:1px solid #1F4068;">
+                                <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8ABAE0;">RAI MOMENTUM</div>
+                                <div style="margin-top:3px;">
+                                  <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:{{ delta_color(hl.momentum, true) }};">{{ fmt_signed(hl.momentum) }}</span>
+                                  <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:11px;color:#CBD5E1;margin-left:6px;">
+                                    ({{ fmt_signed(hl.momentum_wow) }} WoW)
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="padding-top:9px;">
+                                <div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8ABAE0;">5-YEAR PERCENTILE</div>
+                                <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:18px;font-weight:700;color:#FFFFFF;margin-top:3px;">
+                                  {{ fmt_pctile(hl.percentile_5y) }}
+                                  <span style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;font-size:11px;font-weight:400;color:#A8BDD4;margin-left:4px;">of 5Y range</span>
+                                </div>
+                              </td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 3. FOUR PRINCIPAL COMPONENTS (MARQUEE PCA DECOMPOSITION TABLE) -->
+          <tr>
+            <td style="padding:4px 24px 16px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:8px;">
+                <tr>
+                  <td>
+                    <div style="font-size:14px;font-weight:700;color:#0B1F3A;letter-spacing:-0.1px;">
+                      Principal Components (PC1&ndash;PC4)
+                    </div>
+                  </td>
+                  <td align="right" style="font-size:11px;color:#526075;">
+                    Marquee Cross-Asset Factor Decomposition
+                  </td>
+                </tr>
+              </table>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DDE3EC;font-size:12px;">
+                <thead>
+                  <tr style="background-color:#0B1F3A;color:#E2E8F0;">
+                    <th align="left" style="padding:8px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid #8ABAE0;">Factor &amp; Signal</th>
+                    <th align="right" style="padding:8px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid #8ABAE0;">Level</th>
+                    <th align="right" style="padding:8px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid #8ABAE0;">1W &Delta;</th>
+                    <th align="right" style="padding:8px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid #8ABAE0;">5Y Z</th>
+                    <th align="right" style="padding:8px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;border-bottom:2px solid #8ABAE0;">5Y Pct</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for pc in (pcs | default([], true)) %}
+                  {%- set sw = pc.color if (pc.color is defined and pc.color) else pc_defaults[loop.index0 % 4] -%}
+                  {%- set rbg = '#F8FAFC' if loop.index is even else '#FFFFFF' -%}
+                  <tr style="background-color:{{ rbg }};">
+                    <td style="padding:9px 10px;border-bottom:1px solid #E5EAF0;vertical-align:middle;">
+                      <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                        <tr>
+                          <td valign="top" style="padding-top:3px;padding-right:8px;">
+                            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background-color:{{ sw }};line-height:10px;font-size:1px;">&nbsp;</span>
+                          </td>
+                          <td valign="top">
+                            <div style="font-size:12px;line-height:16px;font-weight:700;color:#0B1F3A;">
+                              <span style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;color:#334E68;">{{ pc.code | default('PC' ~ loop.index, true) }}</span>: {{ pc.name | default('', true) }}
+                            </div>
+                            {% if pc.interpretation %}
+                            <div style="font-size:11px;line-height:15px;color:#526075;margin-top:2px;">{{ pc.interpretation }}</div>
+                            {% endif %}
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                    <td align="right" style="padding:9px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:#0B1F3A;white-space:nowrap;">
+                      {{ fmt_signed(pc.value) }}
+                    </td>
+                    <td align="right" style="padding:9px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:{{ delta_color(pc.wow_delta, false) }};white-space:nowrap;">
+                      {{ fmt_signed(pc.wow_delta) }}
+                    </td>
+                    <td align="right" style="padding:9px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;color:#334E68;white-space:nowrap;">
+                      {{ fmt_signed(pc.zscore_5y, 2, 'σ') }}
+                    </td>
+                    <td align="right" style="padding:9px 10px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;color:#0B1F3A;white-space:nowrap;">
+                      {{ fmt_pctile(pc.percentile_5y) }}
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr>
+                    <td colspan="5" style="padding:12px;text-align:center;font-size:12px;color:#526075;">Principal component data unavailable for this date.</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 4. FIVE ASSET-CLASS SUBINDICES STRIP -->
+          {% if subindices is defined and subindices %}
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              <div style="font-size:11px;line-height:14px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#526075;margin-bottom:8px;">
+                ASSET-CLASS SUBINDICES (CROSS-ASSET BREADTH)
+              </div>
+              {%- set sub_w = (100 / (subindices | length)) | round(2) -%}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DDE3EC;background-color:#F8FAFC;">
+                <tr>
+                  {% for s in subindices %}
+                  <td width="{{ sub_w }}%" valign="top" style="padding:10px 6px;{% if not loop.last %}border-right:1px solid #DDE3EC;{% endif %}text-align:center;">
+                    <div style="font-size:10px;line-height:13px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#334E68;">
+                      {{ s.name }}
+                    </div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:15px;line-height:20px;font-weight:700;color:#0B1F3A;margin-top:4px;">
+                      {{ fmt_signed(s.value) }}
+                    </div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:11px;font-weight:700;margin-top:2px;color:{{ delta_color(s.wow_delta, false) }};">
+                      {{ fmt_signed(s.wow_delta) }} <span style="color:#64748B;font-weight:400;">WoW</span>
+                    </div>
+                    {% if s.count is not none %}
+                    <div style="font-size:10px;color:#64748B;margin-top:3px;">n={{ s.count }}</div>
+                    {% endif %}
+                  </td>
+                  {% endfor %}
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 5. MACRO REGIME INTERPRETATION CALLOUT -->
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F4F7FB;border:1px solid #D5DEE8;border-left:4px solid #0E3B66;border-radius:6px;border-collapse:separate;">
+                <tr>
+                  <td style="padding:13px 16px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td valign="middle">
+                          <div style="font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#0E3B66;">
+                            MACRO REGIME ASSESSMENT
+                          </div>
+                          <div style="font-size:14px;line-height:19px;font-weight:700;color:#0B1F3A;margin-top:2px;">
+                            {{ mr.label | default('Macro Regime Active', true) }}
+                          </div>
+                        </td>
+                        {% if mr.cross_asset_corr_1m is defined and mr.cross_asset_corr_1m is not none %}
+                        <td align="right" valign="middle" style="white-space:nowrap;padding-left:10px;">
+                          <span style="display:inline-block;padding:4px 9px;background-color:#FFFFFF;border:1px solid #C5CFDD;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:11px;font-weight:700;color:#0E3B66;">
+                            1M Corr: {% if mr.cross_asset_corr_1m is number and (mr.cross_asset_corr_1m > 1.05 or mr.cross_asset_corr_1m < -1.05) %}{{ "%.1f%%"|format(mr.cross_asset_corr_1m) }}{% else %}{{ fmt_num(mr.cross_asset_corr_1m, 2) }}{% endif %}
+                          </span>
+                        </td>
+                        {% endif %}
+                      </tr>
+                    </table>
+                    {% if mr.summary %}
+                    <div style="font-size:12px;line-height:18px;color:#334E68;margin-top:8px;">
+                      {{ mr.summary }}
+                    </div>
+                    {% endif %}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- 6. TOP WEEKLY COMPONENT MOVERS -->
+          <tr>
+            <td style="padding:0 24px 16px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:7px;">
+                <tr>
+                  <td>
+                    <div style="font-size:13px;font-weight:700;color:#0B1F3A;">
+                      Top Weekly Component Movers (27-Indicator Universe)
+                    </div>
+                  </td>
+                  <td align="right" style="font-size:11px;color:#526075;">
+                    Sorted by |1W &Delta;|
+                  </td>
+                </tr>
+              </table>
+
+              {% if top_movers is defined and top_movers %}
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #DDE3EC;font-size:12px;">
+                <thead>
+                  <tr style="background-color:#EEF2F6;color:#334E68;border-bottom:1px solid #C5CFDD;">
+                    <th align="left" style="padding:7px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">Indicator</th>
+                    <th align="left" style="padding:7px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">Subindex</th>
+                    <th align="right" style="padding:7px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">Latest Z</th>
+                    <th align="right" style="padding:7px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;">1W &Delta;</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for m in top_movers[:6] %}
+                  {%- set mbg = '#F8FAFC' if loop.index is even else '#FFFFFF' -%}
+                  <tr style="background-color:{{ mbg }};">
+                    <td style="padding:7px 10px;border-bottom:1px solid #E5EAF0;font-weight:600;color:#0B1F3A;">{{ m.name | default('—', true) }}</td>
+                    <td style="padding:7px 8px;border-bottom:1px solid #E5EAF0;font-size:11px;color:#526075;">{{ m.subindex | default('—', true) }}</td>
+                    <td align="right" style="padding:7px 8px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;color:#0B1F3A;white-space:nowrap;">
+                      {{ fmt_signed(m.zscore, 2, 'σ') }}
+                    </td>
+                    <td align="right" style="padding:7px 10px;border-bottom:1px solid #E5EAF0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:12px;font-weight:700;color:{{ delta_color(m.wow_delta, false) }};white-space:nowrap;">
+                      {{ fmt_signed(m.wow_delta) }}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              {% else %}
+              <div style="padding:10px 12px;background-color:#F8FAFC;border:1px solid #DDE3EC;border-radius:4px;font-size:12px;color:#526075;">
+                No significant weekly component moves recorded in the current window.
+              </div>
+              {% endif %}
+            </td>
+          </tr>
+
+          <!-- 7. CONTRARIAN HISTORICAL FORWARD-RETURN CONTEXT -->
+          {% if cc %}
+          <tr>
+            <td style="padding:0 24px 20px 24px;background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:separate;border:1px solid #DDE3EC;border-radius:6px;overflow:hidden;">
+                <tr>
+                  <td colspan="4" style="padding:10px 14px;background-color:#EEF2F6;border-bottom:1px solid #DDE3EC;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#0E3B66;">
+                          CONTRARIAN HISTORICAL CONTEXT (FORWARD S&amp;P 500)
+                        </td>
+                        <td align="right" style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;font-weight:700;color:#0B1F3A;">
+                          Bucket: {{ cc.bucket | default('—', true) }}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr style="background-color:#FFFFFF;">
+                  <td width="25%" align="center" style="padding:11px 6px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#526075;">SPX 3M Avg</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;margin-top:3px;color:{{ delta_color(cc.spx_3m_avg, false) }};">
+                      {{ fmt_signed(cc.spx_3m_avg, 1, '%') }}
+                    </div>
+                  </td>
+                  <td width="25%" align="center" style="padding:11px 6px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#526075;">SPX 6M Avg</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;margin-top:3px;color:{{ delta_color(cc.spx_6m_avg, false) }};">
+                      {{ fmt_signed(cc.spx_6m_avg, 1, '%') }}
+                    </div>
+                  </td>
+                  <td width="25%" align="center" style="padding:11px 6px;border-right:1px solid #E5EAF0;">
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#526075;">SPX 1Y Avg</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;margin-top:3px;color:{{ delta_color(cc.spx_1y_avg, false) }};">
+                      {{ fmt_signed(cc.spx_1y_avg, 1, '%') }}
+                    </div>
+                  </td>
+                  <td width="25%" align="center" style="padding:11px 6px;">
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#526075;">SPX 1Y Hit</div>
+                    <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums;font-size:15px;font-weight:700;margin-top:3px;color:#0E3B66;">
+                      {{ fmt_num(cc.spx_1y_hit, 0, '%') }}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- 8. INTERACTIVE DASHBOARD CTA & CALIBRATION FOOTER -->
+          <tr>
+            <td style="padding:16px 24px 20px 24px;background-color:#0B1F3A;border-top:2px solid #8ABAE0;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#132E52;border:1px solid #224675;border-radius:6px;margin-bottom:14px;">
+                <tr>
+                  <td style="padding:12px 14px;">
+                    <div style="font-size:12px;font-weight:700;color:#FFFFFF;">
+                      Interactive Marquee Dashboard &mdash; Full 5-Tab Cross-Asset Terminal
+                    </div>
+                    <div style="font-size:11px;line-height:16px;color:#A8BDD4;margin-top:4px;">
+                      Explore interactive PC1&ndash;PC4 curves with Marquee Relative Date controls, 27-component factor loadings &amp; R&sup2;, cross-asset betas, and full methodology audit.
+                    </div>
+                    <div style="margin-top:10px;">
+                      <a href="{{ dash_href }}" target="_blank" style="display:inline-block;padding:8px 14px;background-color:#8ABAE0;color:#0B1F3A;text-decoration:none;font-weight:700;font-size:12px;border-radius:4px;">
+                        Open Live GS RAI Dashboard &rarr;
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+              {% if calibration_note %}
+              <div style="font-size:11px;line-height:16px;color:#CBD5E1;margin-bottom:6px;">
+                <strong style="color:#8ABAE0;">Calibration Note:</strong> {{ calibration_note }}
+              </div>
+              {% endif %}
+              <div style="font-size:11px;line-height:16px;color:#94A3B8;">
+                <strong style="color:#CBD5E1;">Disclosure:</strong> Quantitative cross-asset risk appetite reconstruction built from public market series for internal institutional research only &mdash; not investment advice.
+              </div>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

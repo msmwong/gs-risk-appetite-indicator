@@ -1,0 +1,56 @@
+{
+  "source": "Goldman Sachs Marquee GIR Risk Appetite Indicator principal components screenshot",
+  "window_start": "2021-12-14",
+  "window_end": "2026-12-10",
+  "as_of": "2026-12-10",
+  "series": {
+    "rai_global_growth_pc1": {
+      "label": "PC1: Global growth",
+      "low": -11,
+      "high": 7,
+      "first": -4,
+      "last": -6,
+      "median": 3,
+      "avg": 2,
+      "stddev": 3.267,
+      "zscore": -2.24,
+      "percentile": 2.61
+    },
+    "rai_monetary_policy_pc2": {
+      "label": "PC2: Monetary policy",
+      "low": -9,
+      "high": 5,
+      "first": -2,
+      "last": -5,
+      "median": -1,
+      "avg": -2,
+      "stddev": 2.973,
+      "zscore": -1.00,
+      "percentile": 19.65
+    },
+    "rai_dollar_pc3": {
+      "label": "PC3: Dollar",
+      "low": -4,
+      "high": 6,
+      "first": -1,
+      "last": -3,
+      "median": 0,
+      "avg": 0,
+      "stddev": 1.7895,
+      "zscore": -1.72,
+      "percentile": 5.14
+    },
+    "rai_euro_area_risk_pc4": {
+      "label": "PC4: Euro area risk",
+      "low": -6,
+      "high": 4,
+      "first": -2,
+      "last": -1,
+      "median": 0,
+      "avg": 0,
+      "stddev": 1.4643,
+      "zscore": -0.98,
+      "percentile": 14.27
+    }
+  }
+}

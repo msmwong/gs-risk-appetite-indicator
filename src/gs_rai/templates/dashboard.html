@@ -1,0 +1,2118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GS Risk Appetite Indicator (RAI) — Project Christian</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* NOTE: Zero root-level color fallback declarations in CSS per Antigravity host theme rules.
+       All semantic & PC brand tokens are bootstrapped via initMarqueeTheme() in JS below. */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .surface-card {
+      background-color: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+    }
+    .surface-subtle {
+      background-color: var(--sidebar);
+      border: 1px solid var(--card-border);
+    }
+    .border-hairline { border-color: var(--card-border); }
+    .border-ctrl { border-color: var(--border); }
+    .text-muted { color: var(--muted-foreground); }
+    .text-fg { color: var(--foreground); }
+    .tab-btn {
+      position: relative;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+      cursor: pointer;
+      background: transparent;
+      border-top: 0; border-left: 0; border-right: 0;
+    }
+    .tab-btn:hover { color: var(--foreground); background-color: var(--accent); border-radius: 6px 6px 0 0; }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    .pill-track {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--sidebar);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .pill-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted-foreground);
+      border-radius: 4px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+    .pill-btn:hover { color: var(--foreground); background-color: var(--accent); }
+    .pill-btn.active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 120ms ease, border-color 120ms ease;
+    }
+    .ctrl-btn:hover { background-color: var(--accent); }
+    .ctrl-btn.active {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .badge-tone {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .tone-bullish {
+      color: var(--success);
+      background-color: color-mix(in srgb, var(--success) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
+    }
+    .tone-neutral {
+      color: var(--muted-foreground);
+      background-color: color-mix(in srgb, var(--muted-foreground) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--muted-foreground) 38%, transparent);
+    }
+    .tone-caution {
+      color: var(--warning);
+      background-color: color-mix(in srgb, var(--warning) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warning) 38%, transparent);
+    }
+    .tone-bearish {
+      color: var(--error);
+      background-color: color-mix(in srgb, var(--error) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--error) 38%, transparent);
+    }
+    .quant-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .quant-table thead th {
+      background-color: var(--sidebar);
+      color: var(--muted-foreground);
+      font-weight: 600;
+      text-align: right;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .quant-table thead th:first-child,
+    .quant-table tbody td:first-child { text-align: left; }
+    .quant-table tbody td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--card-border);
+      text-align: right;
+      white-space: nowrap;
+    }
+    .quant-table tbody tr:hover { background-color: var(--accent); }
+    .quant-table tbody tr.highlight-row {
+      background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+      font-weight: 700;
+    }
+    .chart-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      background-color: color-mix(in srgb, var(--card) 96%, transparent);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+      font-size: 12px;
+      min-width: 185px;
+      backdrop-filter: blur(8px);
+      display: none;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      cursor: pointer;
+      border: 1px solid transparent;
+      background: transparent;
+      transition: opacity 140ms ease, background-color 140ms ease;
+    }
+    .legend-item:hover { background-color: var(--accent); }
+    .legend-item.dimmed { opacity: 0.35; text-decoration: line-through; }
+    .swatch-sq {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .sort-header { cursor: pointer; }
+    .sort-header:hover { color: var(--foreground); }
+    svg text { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="chart-tooltip" class="chart-tooltip"></div>
+
+  <!-- Top Institutional Header -->
+  <header class="sticky top-0 z-40 border-b border-hairline" style="background-color: var(--card);">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-3 pb-0">
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded" style="background-color: var(--primary); color: var(--primary-foreground);">GS GIR RECONSTRUCTION</span>
+            <span class="text-xs font-semibold text-muted">Project Christian Risk Appetite Indicator</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight mt-1 text-fg">
+            Global Risk Appetite Indicator (RAI) &amp; Macro Principal Components
+          </h1>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="hdr-asof" class="font-mono-num text-xs font-semibold px-2.5 py-1 rounded surface-subtle text-muted">As of --</span>
+          <span id="hdr-rai-badge" class="badge-tone tone-neutral font-mono-num">RAI --</span>
+          <span id="hdr-regime-pill" class="text-xs font-semibold px-2.5 py-1 rounded surface-subtle text-fg hidden md:inline-flex">Regime --</span>
+          <button id="theme-toggle-btn" type="button" class="ctrl-btn" onclick="toggleMarqueeTheme()" title="Switch Light / Dark theme">
+            <span id="theme-toggle-icon" aria-hidden="true">☀</span>
+            <span id="theme-toggle-label">Dark</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5-Tab Navigation Bar -->
+      <nav class="flex items-center gap-1 overflow-x-auto -mb-px" aria-label="Dashboard sections">
+        <button class="tab-btn active" data-tab="tab-pcs" onclick="switchTab('tab-pcs')">1. Principal Components</button>
+        <button class="tab-btn" data-tab="tab-headline" onclick="switchTab('tab-headline')">2. Headline RAI &amp; Subindices</button>
+        <button class="tab-btn" data-tab="tab-components" onclick="switchTab('tab-components')">3. 27-Component Breakdown</button>
+        <button class="tab-btn" data-tab="tab-cross-asset" onclick="switchTab('tab-cross-asset')">4. Cross-Asset Betas &amp; Contrarian</button>
+        <button class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit')">5. Calibration &amp; Data Audit</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+    <!-- ============================================================
+         TAB 1: PRINCIPAL COMPONENTS (MARQUEE RECONSTRUCTION)
+         ============================================================ -->
+    <section id="tab-pcs" class="tab-panel active space-y-4">
+      <!-- Marquee-style Top Action Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Relative Date</span>
+          <div id="pc-range-bar" class="pill-track overflow-x-auto"></div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <div id="pca-mode-bar" class="pill-track">
+            <button type="button" class="pill-btn active" data-mode="fixed" onclick="setPcaMode('fixed')">GS Exhibit 45 Fixed</button>
+            <button type="button" class="pill-btn" data-mode="empirical" onclick="setPcaMode('empirical')">Empirical PCA</button>
+          </div>
+          <button id="macro-events-btn" type="button" class="ctrl-btn active" onclick="toggleMacroEvents()">
+            <span>Events: On</span>
+          </button>
+          <button id="stats-toggle-btn" type="button" class="ctrl-btn" onclick="toggleStatsPanel()">
+            <span aria-hidden="true">▤</span>
+            <span id="stats-toggle-label">Hide Statistics</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Marquee Card -->
+      <div class="surface-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-fg">GIR Risk Appetite Indicator principal components</h2>
+            <p id="pc-subtitle" class="text-xs text-muted mt-0.5">27-component cross-asset PCA decomposition — GS Global Strategy Paper No. 33 (Fixed Exhibit 45 unit-norm eigenvectors)</p>
+          </div>
+          <div class="flex items-center gap-3 font-mono-num text-xs text-muted">
+            <span id="pc-window-start">--</span>
+            <span>→</span>
+            <span id="pc-window-end">--</span>
+          </div>
+        </div>
+
+        <!-- Hero Multi-Line SVG Container -->
+        <div id="pc-chart-wrap" class="w-full relative" style="min-height: 360px;"></div>
+
+        <!-- Clickable Series Legend -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-hairline">
+          <div id="pc-legend" class="flex flex-wrap items-center gap-1.5"></div>
+          <span class="text-xs text-muted">Click any factor to isolate / toggle visibility</span>
+        </div>
+
+        <!-- Collapsible Marquee Statistics Table -->
+        <div id="pc-stats-panel" class="pt-2">
+          <div class="overflow-x-auto rounded-lg border border-hairline">
+            <table class="quant-table">
+              <thead>
+                <tr>
+                  <th>Expressions</th>
+                  <th>Low</th>
+                  <th>High</th>
+                  <th>First</th>
+                  <th>Last</th>
+                  <th>Median</th>
+                  <th>Avg</th>
+                  <th>StdDev</th>
+                  <th>Zscore</th>
+                  <th>Percentile</th>
+                </tr>
+              </thead>
+              <tbody id="pc-stats-tbody" class="font-mono-num"></tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-xs text-muted">
+            <span id="pc-stats-footnote">Statistics computed dynamically over the selected date window.</span>
+            <span>Reference Methodology: Mueller-Glissmann, Rizzi, Wright &amp; Oppenheimer (GS GIR, Apr 2019)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 PC Factor Snapshot Cards -->
+      <div id="pc-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+      <!-- Macro Regime Interpretation Strip -->
+      <div class="surface-card p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1 max-w-4xl">
+          <div class="text-xs font-bold uppercase tracking-wider text-muted">Current Macro Risk-Appetite Regime</div>
+          <div id="regime-title" class="text-base font-bold text-fg">--</div>
+          <p id="regime-summary" class="text-xs text-muted">--</p>
+        </div>
+        <div class="flex items-center gap-4 font-mono-num">
+          <div class="text-right">
+            <div class="text-xs text-muted">1M Cross-Asset Corr</div>
+            <div id="regime-corr" class="text-lg font-bold text-fg">--</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-muted">Headline RAI</div>
+            <div id="regime-rai" class="text-lg font-bold text-fg">--</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         TAB 2: HEADLINE RAI, MOMENTUM & ASSET-CLASS SUBINDICES
+         ============================================================ -->
+    <section id="tab-headline" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="text-xs font-bold uppercase tracking-wider text-muted">Timeframe</span>
+          <div id="hl-range-bar" class="pill-track overflow-x-auto"></div>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-muted font-mono-num">
+          <span>Contrarian thresholds:</span>
+          <span class="px-2 py-0.5 rounded tone-caution">+1.00 Exhaustion</span>
+          <span class="px-2 py-0.5 rounded tone-bearish">-1.50 Overshoot</span>
+          <span class="px-2 py-0.5 rounded tone-bearish">-2.00 Capitulation</span>
+        </div>
+      </div>
+
+      <!-- Headline KPI Row -->
+      <div id="hl-kpi-row" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+      <!-- Chart A: Headline RAI + RAI Momentum -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Headline GS Risk Appetite Indicator (GSRAII) &amp; Momentum (GSRAIM)</h2>
+            <p class="text-xs text-muted">Equal-weighted average of 27 cross-asset 1-year rolling z-scores with 3-month change momentum histogram</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc1);"></span>GSRAII Level</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc2);"></span>GSRAIM Momentum</span>
+          </div>
+        </div>
+        <div id="hl-main-chart" class="w-full" style="min-height: 320px;"></div>
+      </div>
+
+      <!-- Chart B: 5 Asset-Class Subindices -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">5 Asset-Class RAI Subindices</h2>
+            <p class="text-xs text-muted">Credit (7) · Equities (6) · Equity Volatility (5) · Bonds (4) · FX &amp; Gold (5) — Exhibit 19</p>
+          </div>
+          <div id="sub-legend" class="flex flex-wrap items-center gap-1"></div>
+        </div>
+        <div id="sub-kpi-row" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+        <div id="sub-chart" class="w-full" style="min-height: 300px;"></div>
+      </div>
+
+      <!-- Chart C: 1M Pairwise Cross-Asset Correlation -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Cross-Asset Stress Coupling — 1-Month Average Pairwise Correlation (Exhibit 20)</h2>
+            <p class="text-xs text-muted">21-day rolling average pairwise correlation of weekly changes across the 5 RAI subindices vs. inverted Headline RAI (0.65 stress alert line)</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc2);"></span>Avg Pairwise Corr (LHS)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc1);"></span>Headline RAI Inverted (RHS)</span>
+          </div>
+        </div>
+        <div id="corr-chart" class="w-full" style="min-height: 260px;"></div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         TAB 3: 27-COMPONENT FACTOR DECOMPOSITION & R2
+         ============================================================ -->
+    <section id="tab-components" class="tab-panel space-y-4">
+      <!-- Cumulative R2 Stacked Bar Chart (Exhibit 21) -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Cumulative Variance Explained (R²) by Four Principal Components (Exhibit 21)</h2>
+            <p class="text-xs text-muted">Share of each component's variance explained by PC1 (Global growth), PC2 (Monetary policy), PC3 (Dollar), and PC4 (Euro area risk)</p>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc1);"></span>PC1 Growth</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc2);"></span>PC2 Policy</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc3);"></span>PC3 Dollar</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc4);"></span>PC4 Euro Risk</span>
+          </div>
+        </div>
+        <div id="r2-bar-chart" class="w-full" style="min-height: 310px;"></div>
+      </div>
+
+      <!-- Filterable 27-Component Factor Table -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-fg">27-Component Factor Loadings &amp; Live Contribution Matrix (Exhibit 45)</h2>
+            <p class="text-xs text-muted">Click column headers to sort; filter by asset class or component name</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div id="comp-filter-bar" class="pill-track overflow-x-auto"></div>
+            <input id="comp-search" type="search" placeholder="Filter component..." oninput="renderComponentsTable()" class="px-2.5 py-1 text-xs rounded border border-ctrl" style="background-color: var(--card); color: var(--foreground); min-width: 165px;" />
+          </div>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-hairline">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th class="sort-header" onclick="sortComponents('name')">Component</th>
+                <th class="sort-header" onclick="sortComponents('asset_class')">Asset Class</th>
+                <th class="sort-header" onclick="sortComponents('latest_z')">1Y Z-Score</th>
+                <th class="sort-header" onclick="sortComponents('wow_delta')">1W Δ</th>
+                <th class="sort-header" onclick="sortComponents('mom_delta')">1M Δ</th>
+                <th class="sort-header" onclick="sortComponents('percentile_5y')">5Y Pct</th>
+                <th class="sort-header" onclick="sortComponents('l_pc1')">PC1 Load</th>
+                <th class="sort-header" onclick="sortComponents('l_pc2')">PC2 Load</th>
+                <th class="sort-header" onclick="sortComponents('l_pc3')">PC3 Load</th>
+                <th class="sort-header" onclick="sortComponents('l_pc4')">PC4 Load</th>
+                <th class="sort-header" onclick="sortComponents('c_pc1')">PC1 Contrib</th>
+                <th>Proxy</th>
+              </tr>
+            </thead>
+            <tbody id="comp-tbody" class="font-mono-num"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         TAB 4: CROSS-ASSET BETAS & CONTRARIAN SIGNALS
+         ============================================================ -->
+    <section id="tab-cross-asset" class="tab-panel space-y-4">
+      <!-- Dual Quadrant T-Stat Scatters (Exhibits 41 & 42) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card p-4 space-y-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Cross-Asset Factor Map: Growth vs. Monetary Policy (Exhibit 41)</h2>
+            <p class="text-xs text-muted">Full-sample weekly OLS t-statistics: PC1 (Better global growth) vs. PC2 (Easier monetary policy)</p>
+          </div>
+          <div id="scatter-pc1-pc2" class="w-full" style="min-height: 310px;"></div>
+        </div>
+        <div class="surface-card p-4 space-y-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Cross-Asset Factor Map: Growth vs. Weaker US$ (Exhibit 42)</h2>
+            <p class="text-xs text-muted">Full-sample weekly OLS t-statistics: PC1 (Better global growth) vs. PC3 (Weaker US$)</p>
+          </div>
+          <div id="scatter-pc1-pc3" class="w-full" style="min-height: 310px;"></div>
+        </div>
+      </div>
+
+      <!-- Actual vs Fitted Return Scatter + 1Y Rolling Betas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-fg">Actual vs. Fitted Cross-Asset Returns (Exhibits 30–32)</h2>
+              <p class="text-xs text-muted">Spotting over/undershooting assets relative to 4-factor RAI macro drivers</p>
+            </div>
+            <div id="avf-lookback-bar" class="pill-track">
+              <button type="button" class="pill-btn" data-lb="1M" onclick="setAvfLookback('1M')">1M</button>
+              <button type="button" class="pill-btn active" data-lb="3M" onclick="setAvfLookback('3M')">3M</button>
+              <button type="button" class="pill-btn" data-lb="YTD" onclick="setAvfLookback('YTD')">YTD</button>
+              <button type="button" class="pill-btn" data-lb="1Y" onclick="setAvfLookback('1Y')">1Y</button>
+            </div>
+          </div>
+          <div id="avf-scatter" class="w-full" style="min-height: 300px;"></div>
+          <div id="avf-outliers" class="flex flex-wrap gap-2 text-xs font-mono-num"></div>
+        </div>
+
+        <div class="surface-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-fg">1-Year Rolling Factor Betas (Exhibits 33–36)</h2>
+              <p class="text-xs text-muted">52-week rolling sensitivity of weekly asset returns to PC1–PC3</p>
+            </div>
+            <div id="rb-asset-bar" class="pill-track overflow-x-auto"></div>
+          </div>
+          <div id="rolling-beta-chart" class="w-full" style="min-height: 300px;"></div>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc1);"></span>PC1 Growth</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc2);"></span>PC2 Policy</span>
+            <span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color: var(--pc3);"></span>PC3 Dollar</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Contrarian S&P 500 Forward-Return Matrix + 12M Scatter -->
+      <div class="surface-card p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Contrarian Signals: S&amp;P 500 Forward Returns Conditional on Headline RAI (Exhibits 7–8)</h2>
+            <p class="text-xs text-muted">Strictly causal historical forward returns &amp; positive hit ratios across Headline RAI thresholds (highlighted row = active regime)</p>
+          </div>
+          <span id="contrarian-current-pill" class="badge-tone tone-neutral font-mono-num">Active Bucket: --</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+          <div class="xl:col-span-3 overflow-x-auto rounded-lg border border-hairline">
+            <table class="quant-table">
+              <thead>
+                <tr>
+                  <th>RAI Regime Bucket</th>
+                  <th>Time Spent</th>
+                  <th>1M Avg</th>
+                  <th>3M Avg</th>
+                  <th>6M Avg</th>
+                  <th>1Y Avg</th>
+                  <th>1M Hit</th>
+                  <th>3M Hit</th>
+                  <th>6M Hit</th>
+                  <th>1Y Hit</th>
+                </tr>
+              </thead>
+              <tbody id="contrarian-tbody" class="font-mono-num"></tbody>
+            </table>
+          </div>
+          <div class="xl:col-span-2 flex flex-col">
+            <div class="text-xs font-semibold text-muted mb-1">Subsequent S&amp;P 500 12-Month Return vs. Headline RAI (Exhibit 7)</div>
+            <div id="contrarian-scatter" class="w-full flex-1" style="min-height: 290px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         TAB 5: METHODOLOGY, CALIBRATION & DATA AUDIT
+         ============================================================ -->
+    <section id="tab-audit" class="tab-panel space-y-4">
+      <!-- Calibration Summary Banner -->
+      <div id="calib-kpi-row" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+      <!-- Calibration #1: Marquee 5Y Benchmark -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-fg">Calibration Scorecard #1 — GS Marquee 5Y Benchmark (14 Dec 2021 – 10 Dec 2026)</h2>
+          <p class="text-xs text-muted">Side-by-side comparison of official GS Marquee statistics vs. our free public Fixed Exhibit 45 and Empirical PCA reconstructions</p>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-hairline">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th>Principal Component</th>
+                <th>GS Low / High</th>
+                <th>Recon Low / High</th>
+                <th>GS StdDev</th>
+                <th>Fixed StdDev</th>
+                <th>Emp StdDev</th>
+                <th>GS Z-Score</th>
+                <th>Fixed Z-Score</th>
+                <th>GS Pct</th>
+                <th>Fixed Pct</th>
+              </tr>
+            </thead>
+            <tbody id="marquee-calib-tbody" class="font-mono-num"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Calibration #2: RAI_SAMPLE.xls Ground Truth -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Calibration Scorecard #2 — Ground-Truth Audit vs. RAI_SAMPLE.xls (Dec 1–10, 2021)</h2>
+            <p class="text-xs text-muted">All 11 canonical Goldman Sachs Marquee metrics evaluated on exact daily overlap</p>
+          </div>
+          <span id="sample-summary-badge" class="badge-tone tone-bullish font-mono-num">Avg r = --</span>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-hairline">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th>Canonical GS Metric</th>
+                <th>Days</th>
+                <th>GS Mean</th>
+                <th>Recon Mean</th>
+                <th>MAE</th>
+                <th>Pearson r</th>
+                <th>Direction Match</th>
+                <th>Sign Match</th>
+              </tr>
+            </thead>
+            <tbody id="sample-calib-tbody" class="font-mono-num"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Credit OAS Validation & Empirical PCA Diagnostics -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="surface-card p-4 space-y-3">
+          <h3 class="text-sm font-bold text-fg">FRED ICE BofA Credit OAS Validation (3Y Rolling Overlap)</h3>
+          <div class="overflow-x-auto rounded-lg border border-hairline">
+            <table class="quant-table">
+              <thead>
+                <tr>
+                  <th>Validation Pair</th>
+                  <th>Window</th>
+                  <th>Obs</th>
+                  <th>Z-Score Corr</th>
+                </tr>
+              </thead>
+              <tbody id="fred-val-tbody" class="font-mono-num"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="surface-card p-4 space-y-3">
+          <h3 class="text-sm font-bold text-fg">Empirical SVD PCA Diagnostics vs. GS Exhibit 45</h3>
+          <div id="emp-pca-box" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- 27-Component Data Provenance & Freshness Table -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-fg">27-Component Public Data Provenance &amp; Freshness Audit</h2>
+          <p id="calib-note-text" class="text-xs text-muted">--</p>
+        </div>
+        <div class="overflow-x-auto rounded-lg border border-hairline">
+          <table class="quant-table">
+            <thead>
+              <tr>
+                <th>Component</th>
+                <th>Asset Class</th>
+                <th>Proxy Type</th>
+                <th>Primary Free Public Source</th>
+                <th>First Date</th>
+                <th>Latest Date</th>
+                <th>Coverage</th>
+                <th>Missing Days</th>
+              </tr>
+            </thead>
+            <tbody id="prov-tbody" class="font-mono-num"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Persisted Alert History -->
+      <div class="surface-card p-4 sm:p-5 space-y-3">
+        <h2 class="text-base font-bold text-fg">Automated Alert Dispatch Log (06:00 HKT Daily / 07:30 HKT Monday Weekly)</h2>
+        <div id="alert-log-wrap" class="text-xs text-muted"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 pb-8 pt-2 text-xs text-muted flex flex-wrap items-center justify-between gap-2 border-t border-hairline">
+    <span>Project Christian Risk Appetite Indicator — Built by RX · Kuuga · Kiva · Agito · Ex-Aid</span>
+    <span id="footer-meta" class="font-mono-num">Independent public-data reconstruction · Not investment advice</span>
+  </footer>
+
+  <script>
+    /* ============================================================
+       1. KIVA THEME BOOTSTRAP (Antigravity Host + Standalone Paper/Obsidian)
+       ============================================================ */
+    const MARQUEE_THEMES = {
+      light: {
+        "--background": "#F4F6F9",
+        "--content": "#F4F6F9",
+        "--card": "#FFFFFF",
+        "--sidebar": "#EEF2F6",
+        "--card-border": "#DDE3EC",
+        "--border": "#C5CFDD",
+        "--foreground": "#0B1F3A",
+        "--muted-foreground": "#526075",
+        "--primary": "#0E3B66",
+        "--primary-foreground": "#FFFFFF",
+        "--secondary": "#EEF2F6",
+        "--accent": "#E3EAF2",
+        "--link": "#0E3B66",
+        "--success": "#15803D",
+        "--warning": "#D97706",
+        "--error": "#B91C1C",
+        "--chart-1": "#0E3B66",
+        "--chart-2": "#8ABAE0",
+        "--chart-3": "#EF7D22",
+        "--chart-4": "#8C96A5",
+        "--chart-5": "#0D9488",
+        "--chart-6": "#7C3AED"
+      },
+      dark: {
+        "--background": "#0B111C",
+        "--content": "#0E1523",
+        "--card": "#121B2B",
+        "--sidebar": "#182336",
+        "--card-border": "#233047",
+        "--border": "#334461",
+        "--foreground": "#F1F5F9",
+        "--muted-foreground": "#94A3B8",
+        "--primary": "#4A90E2",
+        "--primary-foreground": "#0B111C",
+        "--secondary": "#182336",
+        "--accent": "#1F2D45",
+        "--link": "#60A5FA",
+        "--success": "#22C55E",
+        "--warning": "#F59E0B",
+        "--error": "#EF4444",
+        "--chart-1": "#4A90E2",
+        "--chart-2": "#93C5FD",
+        "--chart-3": "#F59242",
+        "--chart-4": "#9CA6B5",
+        "--chart-5": "#2DD4BF",
+        "--chart-6": "#A78BFA"
+      }
+    };
+
+    const PC_BRAND_TOKENS = {
+      light: {
+        "--pc1": "#0E3B66",
+        "--pc2": "#8ABAE0",
+        "--pc3": "#EF7D22",
+        "--pc4": "#8C96A5",
+        "--sub-credit": "#0E3B66",
+        "--sub-equity": "#2563EB",
+        "--sub-vol": "#EF7D22",
+        "--sub-bonds": "#0D9488",
+        "--sub-fx": "#7C3AED",
+        "--zero-line": "#334155"
+      },
+      dark: {
+        "--pc1": "#4A90E2",
+        "--pc2": "#93C5FD",
+        "--pc3": "#F59242",
+        "--pc4": "#9CA6B5",
+        "--sub-credit": "#4A90E2",
+        "--sub-equity": "#60A5FA",
+        "--sub-vol": "#F59242",
+        "--sub-bonds": "#2DD4BF",
+        "--sub-fx": "#A78BFA",
+        "--zero-line": "#94A3B8"
+      }
+    };
+
+    function applyPcBrandTokens(mode) {
+      const tokens = PC_BRAND_TOKENS[mode] || PC_BRAND_TOKENS.light;
+      const root = document.documentElement;
+      for (const [k, v] of Object.entries(tokens)) root.style.setProperty(k, v);
+    }
+
+    function syncThemeButton(mode) {
+      const icon = document.getElementById("theme-toggle-icon");
+      const lbl = document.getElementById("theme-toggle-label");
+      if (icon && lbl) {
+        icon.textContent = mode === "dark" ? "☀" : "☾";
+        lbl.textContent = mode === "dark" ? "Light" : "Dark";
+      }
+    }
+
+    function applyMarqueeTheme(mode) {
+      const resolved = mode === "dark" ? "dark" : "light";
+      const palette = MARQUEE_THEMES[resolved];
+      const root = document.documentElement;
+      for (const [k, v] of Object.entries(palette)) root.style.setProperty(k, v);
+      applyPcBrandTokens(resolved);
+      root.dataset.theme = resolved;
+      root.classList.toggle("dark", resolved === "dark");
+      root.classList.toggle("light", resolved === "light");
+      syncThemeButton(resolved);
+      try { localStorage.setItem("gs_rai_theme", resolved); } catch (_) {}
+      window.dispatchEvent(new CustomEvent("marquee-theme-change", { detail: { mode: resolved } }));
+    }
+
+    function detectLuminanceMode(bgValue) {
+      if (!bgValue) return "light";
+      const v = bgValue.trim().toLowerCase();
+      if (document.documentElement.classList.contains("light")) return "light";
+      if (document.documentElement.classList.contains("dark")) return "dark";
+      const hex = v.match(/^#([0-9a-f]{6})$/);
+      if (hex) {
+        const r = parseInt(hex[1].slice(0, 2), 16);
+        const g = parseInt(hex[1].slice(2, 4), 16);
+        const b = parseInt(hex[1].slice(4, 6), 16);
+        return (0.299 * r + 0.587 * g + 0.114 * b) >= 140 ? "light" : "dark";
+      }
+      const rgb = v.match(/rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)/);
+      if (rgb) return (0.299 * +rgb[1] + 0.587 * +rgb[2] + 0.114 * +rgb[3]) >= 140 ? "light" : "dark";
+      return "light";
+    }
+
+    function initMarqueeTheme() {
+      const root = document.documentElement;
+      const hostBg = getComputedStyle(root).getPropertyValue("--background").trim();
+      if (hostBg) {
+        root.dataset.hostInjected = "true";
+        const mode = detectLuminanceMode(hostBg);
+        root.dataset.theme = mode;
+        applyPcBrandTokens(mode);
+        syncThemeButton(mode);
+        window.addEventListener("themechange", () => {
+          const nextMode = detectLuminanceMode(getComputedStyle(root).getPropertyValue("--background").trim());
+          root.dataset.theme = nextMode;
+          applyPcBrandTokens(nextMode);
+          syncThemeButton(nextMode);
+          window.dispatchEvent(new CustomEvent("marquee-theme-change", { detail: { mode: nextMode } }));
+        });
+        return;
+      }
+      let saved = null;
+      try { saved = localStorage.getItem("gs_rai_theme"); } catch (_) {}
+      applyMarqueeTheme(saved === "dark" ? "dark" : "light");
+    }
+
+    function toggleMarqueeTheme() {
+      const current = document.documentElement.dataset.theme || "light";
+      applyMarqueeTheme(current === "dark" ? "light" : "dark");
+    }
+
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    /* ============================================================
+       2. EMBEDDED PAYLOAD & GLOBAL STATE
+       ============================================================ */
+    const DATA = __GS_RAI_DASHBOARD_DATA_JSON__;
+
+    const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "2Y", "5Y", "10Y", "ALL"];
+    const PC_SPECS = [
+      { id: "rai_global_growth_pc1", code: "PC1", label: "PC1: Global growth", short: "Global growth", css: "--pc1" },
+      { id: "rai_monetary_policy_pc2", code: "PC2", label: "PC2: Monetary policy", short: "Monetary policy", css: "--pc2" },
+      { id: "rai_dollar_pc3", code: "PC3", label: "PC3: Dollar", short: "Dollar", css: "--pc3" },
+      { id: "rai_euro_area_risk_pc4", code: "PC4", label: "PC4: Euro area risk", short: "Euro area risk", css: "--pc4" }
+    ];
+    const SUB_SPECS = [
+      { id: "rai_credit", label: "Credit", css: "--sub-credit" },
+      { id: "rai_equities", label: "Equities", css: "--sub-equity" },
+      { id: "rai_volatility", label: "Equity Volatility", css: "--sub-vol" },
+      { id: "rai_bonds", label: "Bonds", css: "--sub-bonds" },
+      { id: "rai_fx_gold", label: "FX & Gold", css: "--sub-fx" }
+    ];
+
+    const STATE = {
+      activeTab: "tab-pcs",
+      pcRange: "5Y",
+      hlRange: "5Y",
+      pcaMode: "fixed",
+      showStats: true,
+      showEvents: true,
+      hiddenPcs: new Set(),
+      hiddenSubs: new Set(),
+      compFilter: "All",
+      compSort: { col: "latest_z", dir: "asc" },
+      avfLookback: "3M",
+      rbAsset: "GLD"
+    };
+
+    /* ============================================================
+       3. FORMATTERS & STATISTICAL HELPERS
+       ============================================================ */
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    function fmtDateShort(iso) {
+      if (!iso) return "--";
+      const [y, m, d] = iso.split("-");
+      return `${parseInt(d, 10)} ${MONTHS[parseInt(m, 10) - 1]} ${y.slice(2)}`;
+    }
+    function fmtNum(v, dec = 2, signed = false) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "--";
+      const s = Math.abs(v).toFixed(dec);
+      if (signed) return (v >= 0 ? "+" : "-") + s;
+      return (v < 0 ? "-" : "") + s;
+    }
+    function fmtPct(v, dec = 1, signed = false) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "--";
+      return fmtNum(v, dec, signed) + "%";
+    }
+    function deltaClass(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "text-muted";
+      if (v > 0.0005) return "color-pos";
+      if (v < -0.0005) return "color-neg";
+      return "text-muted";
+    }
+    function deltaStyle(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return "color: var(--muted-foreground)";
+      if (v > 0.0005) return "color: var(--success)";
+      if (v < -0.0005) return "color: var(--error)";
+      return "color: var(--muted-foreground)";
+    }
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function getSliceIndices(rangeKey) {
+      const dates = DATA.dates || [];
+      const n = dates.length;
+      if (!n) return { start: 0, end: 0 };
+      if (rangeKey === "ALL") return { start: 0, end: n - 1 };
+      const lastIso = dates[n - 1];
+      const [ly, lm, ld] = lastIso.split("-").map(Number);
+      const lastDate = new Date(Date.UTC(ly, lm - 1, ld));
+      let cutoff = new Date(lastDate);
+      if (rangeKey === "1M") cutoff.setUTCMonth(cutoff.getUTCMonth() - 1);
+      else if (rangeKey === "3M") cutoff.setUTCMonth(cutoff.getUTCMonth() - 3);
+      else if (rangeKey === "6M") cutoff.setUTCMonth(cutoff.getUTCMonth() - 6);
+      else if (rangeKey === "YTD") cutoff = new Date(Date.UTC(ly, 0, 1));
+      else if (rangeKey === "1Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
+      else if (rangeKey === "2Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 2);
+      else if (rangeKey === "5Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 5);
+      else if (rangeKey === "10Y") cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 10);
+      const cutIso = cutoff.toISOString().slice(0, 10);
+      let start = 0;
+      for (let i = 0; i < n; i++) {
+        if (dates[i] >= cutIso) { start = i; break; }
+      }
+      return { start, end: n - 1 };
+    }
+
+    function computeStats(arr) {
+      const vals = arr.filter(v => v !== null && v !== undefined && Number.isFinite(v));
+      const n = vals.length;
+      if (!n) return null;
+      const sorted = [...vals].sort((a, b) => a - b);
+      const low = sorted[0];
+      const high = sorted[n - 1];
+      const first = vals[0];
+      const last = vals[n - 1];
+      const median = n % 2 === 1 ? sorted[(n - 1) >> 1] : 0.5 * (sorted[n / 2 - 1] + sorted[n / 2]);
+      const avg = vals.reduce((a, b) => a + b, 0) / n;
+      const variance = n > 1 ? vals.reduce((acc, v) => acc + (v - avg) * (v - avg), 0) / (n - 1) : 0;
+      const stddev = Math.sqrt(variance);
+      const zscore = stddev > 1e-9 ? (last - avg) / stddev : 0;
+      const leq = vals.filter(v => v <= last).length;
+      const percentile = (leq / n) * 100;
+      return { low, high, first, last, median, avg, stddev, zscore, percentile, n };
+    }
+
+    function showTooltip(ev, html) {
+      const tip = document.getElementById("chart-tooltip");
+      tip.innerHTML = html;
+      tip.style.display = "block";
+      const pad = 14;
+      const rect = tip.getBoundingClientRect();
+      let left = ev.clientX + pad;
+      let top = ev.clientY - rect.height / 2;
+      if (left + rect.width > window.innerWidth - 10) left = ev.clientX - rect.width - pad;
+      if (top < 10) top = 10;
+      if (top + rect.height > window.innerHeight - 10) top = window.innerHeight - rect.height - 10;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    }
+    function hideTooltip() {
+      const tip = document.getElementById("chart-tooltip");
+      tip.style.display = "none";
+    }
+
+    function buildPath(points) {
+      let d = "";
+      let penUp = true;
+      for (let i = 0; i < points.length; i++) {
+        const pt = points[i];
+        if (!pt) { penUp = true; continue; }
+        d += (penUp ? "M" : "L") + pt[0].toFixed(1) + "," + pt[1].toFixed(1);
+        penUp = false;
+      }
+      return d;
+    }
+
+    function niceTicks(minVal, maxVal, targetCount = 6) {
+      const span = Math.max(maxVal - minVal, 1e-6);
+      const rawStep = span / targetCount;
+      const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+      const norm = rawStep / mag;
+      const step = (norm <= 1.2 ? 1 : norm <= 2.5 ? 2 : norm <= 5.5 ? 5 : 10) * mag;
+      const lo = Math.floor(minVal / step) * step;
+      const hi = Math.ceil(maxVal / step) * step;
+      const ticks = [];
+      for (let v = lo; v <= hi + step * 0.25; v += step) {
+        ticks.push(Math.abs(v) < 1e-9 ? 0 : +v.toFixed(6));
+      }
+      return { lo, hi, ticks, step };
+    }
+
+    function buildDateTicks(dates, maxTicks = 7) {
+      const n = dates.length;
+      if (n <= 1) return [];
+      const ticks = [];
+      const spanDays = (new Date(dates[n - 1]) - new Date(dates[0])) / 86400000;
+      if (spanDays > 500) {
+        let lastYear = "";
+        const candidates = [];
+        for (let i = 0; i < n; i++) {
+          const yr = dates[i].slice(0, 4);
+          if (yr !== lastYear) { candidates.push({ idx: i, label: yr }); lastYear = yr; }
+        }
+        const stride = Math.max(1, Math.ceil(candidates.length / maxTicks));
+        for (let i = 0; i < candidates.length; i += stride) ticks.push(candidates[i]);
+      } else {
+        const count = Math.min(maxTicks, n);
+        for (let k = 0; k < count; k++) {
+          const idx = Math.round((k * (n - 1)) / Math.max(1, count - 1));
+          ticks.push({ idx, label: fmtDateShort(dates[idx]) });
+        }
+      }
+      return ticks;
+    }
+
+    /* ============================================================
+       4. HEADER & CONTROL INITIALIZATION
+       ============================================================ */
+    function initHeader() {
+      const hl = DATA.latest.headline;
+      const mr = DATA.latest.macro_regime;
+      document.getElementById("hdr-asof").textContent = "As of " + fmtDateShort(DATA.latest.as_of_date);
+      const badge = document.getElementById("hdr-rai-badge");
+      badge.className = "badge-tone font-mono-num tone-" + (hl.regime_tone || "neutral");
+      const glyph = hl.regime_tone === "bullish" ? "▲" : hl.regime_tone === "bearish" ? "▼" : hl.regime_tone === "caution" ? "◆" : "●";
+      badge.textContent = `${glyph} RAI ${fmtNum(hl.value, 2, true)} · ${hl.regime_label}`;
+      document.getElementById("hdr-regime-pill").textContent = mr.label;
+      document.getElementById("footer-meta").textContent = `Updated ${DATA.meta.generated_at_hkt} · ${DATA.meta.n_days.toLocaleString()} trading days · ${DATA.meta.n_components}/27 components live`;
+
+      // Range pill bars
+      const mkBar = (elId, activeKey, handlerName) => {
+        const el = document.getElementById(elId);
+        el.innerHTML = RANGES.map(r => `<button type="button" class="pill-btn ${r === activeKey ? "active" : ""}" data-range="${r}" onclick="${handlerName}('${r}')">${r}</button>`).join("");
+      };
+      mkBar("pc-range-bar", STATE.pcRange, "setPcRange");
+      mkBar("hl-range-bar", STATE.hlRange, "setHlRange");
+
+      // Component filter pills
+      const classes = ["All", "Credit", "Equity", "Equity volatility", "Bonds", "FX & Gold"];
+      document.getElementById("comp-filter-bar").innerHTML = classes.map(c =>
+        `<button type="button" class="pill-btn ${c === STATE.compFilter ? "active" : ""}" data-cls="${c}" onclick="setCompFilter('${c}')">${c}</button>`
+      ).join("");
+
+      // Rolling beta asset pills
+      const rbAssets = Object.keys(DATA.cross_asset.rolling_betas_1y || {});
+      if (rbAssets.length && !rbAssets.includes(STATE.rbAsset)) STATE.rbAsset = rbAssets[0];
+      document.getElementById("rb-asset-bar").innerHTML = rbAssets.map(t =>
+        `<button type="button" class="pill-btn ${t === STATE.rbAsset ? "active" : ""}" data-asset="${t}" onclick="setRbAsset('${t}')">${t}</button>`
+      ).join("");
+    }
+
+    function switchTab(tabId) {
+      STATE.activeTab = tabId;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === tabId));
+      renderActiveTab();
+    }
+
+    function setPcRange(r) {
+      STATE.pcRange = r;
+      document.querySelectorAll("#pc-range-bar .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.range === r));
+      renderTabPcs();
+    }
+
+    function setHlRange(r) {
+      STATE.hlRange = r;
+      document.querySelectorAll("#hl-range-bar .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.range === r));
+      renderTabHeadline();
+    }
+
+    function setPcaMode(mode) {
+      STATE.pcaMode = mode;
+      document.querySelectorAll("#pca-mode-bar .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+      document.getElementById("pc-subtitle").textContent = mode === "fixed"
+        ? "27-component cross-asset PCA decomposition — GS Global Strategy Paper No. 33 (Fixed Exhibit 45 unit-norm eigenvectors, strictly zero-look-ahead)"
+        : `Empirical SVD PCA fitted on 27 reconstructed public series (${DATA.meta.empirical_pca_info.cumulative_r2_pct}% cum. R², Procrustes/sign-aligned to GS Exhibit 45)`;
+      renderTabPcs();
+    }
+
+    function toggleStatsPanel() {
+      STATE.showStats = !STATE.showStats;
+      document.getElementById("pc-stats-panel").style.display = STATE.showStats ? "block" : "none";
+      document.getElementById("stats-toggle-label").textContent = STATE.showStats ? "Hide Statistics" : "Show Statistics";
+    }
+
+    function toggleMacroEvents() {
+      STATE.showEvents = !STATE.showEvents;
+      const btn = document.getElementById("macro-events-btn");
+      btn.classList.toggle("active", STATE.showEvents);
+      btn.querySelector("span").textContent = STATE.showEvents ? "Events: On" : "Events: Off";
+      renderTabPcs();
+    }
+
+    function togglePcSeries(id) {
+      if (STATE.hiddenPcs.has(id)) STATE.hiddenPcs.delete(id);
+      else if (STATE.hiddenPcs.size < 3) STATE.hiddenPcs.add(id);
+      renderTabPcs();
+    }
+
+    function toggleSubSeries(id) {
+      if (STATE.hiddenSubs.has(id)) STATE.hiddenSubs.delete(id);
+      else if (STATE.hiddenSubs.size < 4) STATE.hiddenSubs.add(id);
+      renderTabHeadline();
+    }
+
+    function setCompFilter(cls) {
+      STATE.compFilter = cls;
+      document.querySelectorAll("#comp-filter-bar .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.cls === cls));
+      renderComponentsTable();
+    }
+
+    function sortComponents(col) {
+      if (STATE.compSort.col === col) STATE.compSort.dir = STATE.compSort.dir === "asc" ? "desc" : "asc";
+      else STATE.compSort = { col, dir: col === "name" || col === "asset_class" ? "asc" : "desc" };
+      renderComponentsTable();
+    }
+
+    function setAvfLookback(lb) {
+      STATE.avfLookback = lb;
+      document.querySelectorAll("#avf-lookback-bar .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.lb === lb));
+      renderAvfScatter();
+    }
+
+    function setRbAsset(ticker) {
+      STATE.rbAsset = ticker;
+      document.querySelectorAll("#rb-asset-bar .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.asset === ticker));
+      renderRollingBetas();
+    }
+
+    /* ============================================================
+       5. TAB 1 RENDERER — PRINCIPAL COMPONENTS (MARQUEE STYLE)
+       ============================================================ */
+    function renderTabPcs() {
+      const wrap = document.getElementById("pc-chart-wrap");
+      const { start, end } = getSliceIndices(STATE.pcRange);
+      const dates = DATA.dates.slice(start, end + 1);
+      const srcObj = STATE.pcaMode === "fixed" ? DATA.series.fixed_pcs : DATA.series.empirical_pcs;
+      const sliced = {};
+      PC_SPECS.forEach(s => { sliced[s.id] = (srcObj[s.id] || []).slice(start, end + 1); });
+
+      document.getElementById("pc-window-start").textContent = fmtDateShort(dates[0]);
+      document.getElementById("pc-window-end").textContent = fmtDateShort(dates[dates.length - 1]);
+
+      // Legend
+      document.getElementById("pc-legend").innerHTML = PC_SPECS.map(s => {
+        const col = cssVar(s.css);
+        const dim = STATE.hiddenPcs.has(s.id) ? "dimmed" : "";
+        return `<button type="button" class="legend-item ${dim}" onclick="togglePcSeries('${s.id}')">
+          <span class="swatch-sq" style="background-color:${col};"></span>
+          <span>${s.label}</span>
+        </button>`;
+      }).join("");
+
+      // Determine Y domain across visible series
+      let minY = -2, maxY = 2;
+      PC_SPECS.forEach(s => {
+        if (STATE.hiddenPcs.has(s.id)) return;
+        for (const v of sliced[s.id]) {
+          if (v !== null && v !== undefined) {
+            if (v < minY) minY = v;
+            if (v > maxY) maxY = v;
+          }
+        }
+      });
+      const yInfo = niceTicks(minY - 0.5, maxY + 0.5, 8);
+
+      const W = Math.max(320, wrap.clientWidth || 960);
+      const H = 370;
+      const padL = 16, padR = 46, padT = 22, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const xOf = i => padL + (i / Math.max(1, dates.length - 1)) * plotW;
+      const yOf = v => padT + ((yInfo.hi - v) / (yInfo.hi - yInfo.lo)) * plotH;
+
+      const gridColor = cssVar("--card-border");
+      const zeroColor = cssVar("--zero-line");
+      const mutedColor = cssVar("--muted-foreground");
+      const fgColor = cssVar("--foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+
+      // Horizontal gridlines & right-aligned Y-axis (Marquee style!)
+      yInfo.ticks.forEach(t => {
+        const y = yOf(t);
+        const isZero = Math.abs(t) < 1e-9;
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isZero ? zeroColor : gridColor}" stroke-width="${isZero ? 1.6 : 1}" ${isZero ? "" : 'stroke-dasharray="3,3"'} />`;
+        svg += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" fill="${isZero ? fgColor : mutedColor}" font-weight="${isZero ? "700" : "500"}" class="font-mono-num">${Number.isInteger(t) ? t : t.toFixed(1)}</text>`;
+      });
+
+      // X-axis date ticks
+      const xTicks = buildDateTicks(dates, W < 600 ? 4 : 7);
+      xTicks.forEach(tk => {
+        const x = xOf(tk.idx);
+        svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${gridColor}" stroke-width="0.7" stroke-opacity="0.6" />`;
+        svg += `<text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${tk.label}</text>`;
+      });
+
+      // Optional Macro Events vertical markers
+      if (STATE.showEvents && Array.isArray(DATA.macro_events)) {
+        const firstD = dates[0], lastD = dates[dates.length - 1];
+        let lastLabelX = -999;
+        DATA.macro_events.forEach(ev => {
+          if (ev.date < firstD || ev.date > lastD) return;
+          const idx = dates.findIndex(d => d >= ev.date);
+          if (idx < 0) return;
+          const x = xOf(idx);
+          const col = ev.tone === "bullish" ? cssVar("--success") : ev.tone === "caution" ? cssVar("--warning") : cssVar("--error");
+          svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${col}" stroke-width="1" stroke-dasharray="2,3" stroke-opacity="0.55" />`;
+          if (x - lastLabelX > 105 && x > padL + 40 && x < W - padR - 45) {
+            svg += `<text x="${(x + 4).toFixed(1)}" y="${padT + 11}" fill="${col}" font-weight="600" style="font-size:12px;">${escapeHtml(ev.label.slice(0, 18))}</text>`;
+            lastLabelX = x;
+          }
+        });
+      }
+
+      // Draw PC4 -> PC3 -> PC2 -> PC1 so PC1 sits crisply on top
+      const drawOrder = [...PC_SPECS].reverse();
+      drawOrder.forEach(s => {
+        if (STATE.hiddenPcs.has(s.id)) return;
+        const arr = sliced[s.id];
+        const pts = arr.map((v, i) => (v === null || v === undefined ? null : [xOf(i), yOf(v)]));
+        const strokeW = s.code === "PC1" ? 1.85 : 1.45;
+        svg += `<path d="${buildPath(pts)}" fill="none" stroke="${cssVar(s.css)}" stroke-width="${strokeW}" stroke-linejoin="round" stroke-linecap="round" />`;
+      });
+
+      // Crosshair elements
+      svg += `<line id="pc-xhair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${mutedColor}" stroke-width="1" stroke-dasharray="3,3" style="display:none;" />`;
+      PC_SPECS.forEach(s => {
+        svg += `<circle id="pc-dot-${s.code}" cx="0" cy="0" r="4" fill="${cssVar(s.css)}" stroke="${cssVar("--card")}" stroke-width="1.5" style="display:none;" />`;
+      });
+      svg += `<rect id="pc-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      // Wire interactive crosshair hover
+      const hit = document.getElementById("pc-hit");
+      const xhair = document.getElementById("pc-xhair");
+      hit.addEventListener("mousemove", e => {
+        const rect = hit.getBoundingClientRect();
+        const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const idx = Math.round(frac * (dates.length - 1));
+        const x = xOf(idx);
+        xhair.setAttribute("x1", x.toFixed(1));
+        xhair.setAttribute("x2", x.toFixed(1));
+        xhair.style.display = "block";
+        let rows = `<div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline text-fg">${fmtDateShort(dates[idx])} <span class="text-muted font-normal">(${dates[idx]})</span></div>`;
+        PC_SPECS.forEach(s => {
+          const dot = document.getElementById("pc-dot-" + s.code);
+          const v = sliced[s.id][idx];
+          if (STATE.hiddenPcs.has(s.id) || v === null || v === undefined) {
+            dot.style.display = "none";
+            return;
+          }
+          dot.setAttribute("cx", x.toFixed(1));
+          dot.setAttribute("cy", yOf(v).toFixed(1));
+          dot.style.display = "block";
+          rows += `<div class="flex items-center justify-between gap-4 py-0.5">
+            <span class="inline-flex items-center gap-1.5 text-fg"><span class="swatch-sq" style="background-color:${cssVar(s.css)};"></span>${s.label}</span>
+            <span class="font-mono-num font-bold text-fg">${fmtNum(v, 2, true)}</span>
+          </div>`;
+        });
+        showTooltip(e, rows);
+      });
+      hit.addEventListener("mouseleave", () => {
+        xhair.style.display = "none";
+        PC_SPECS.forEach(s => {
+          const dot = document.getElementById("pc-dot-" + s.code);
+          if (dot) dot.style.display = "none";
+        });
+        hideTooltip();
+      });
+
+      // Dynamic Statistics Table
+      const tbody = document.getElementById("pc-stats-tbody");
+      tbody.innerHTML = PC_SPECS.map(s => {
+        const st = computeStats(sliced[s.id]);
+        const col = cssVar(s.css);
+        if (!st) return "";
+        return `<tr>
+          <td><span class="inline-flex items-center gap-2 font-sans font-semibold text-fg"><span class="swatch-sq" style="background-color:${col};"></span>${s.label}</span></td>
+          <td>${fmtNum(st.low, 2)}</td>
+          <td>${fmtNum(st.high, 2)}</td>
+          <td>${fmtNum(st.first, 2)}</td>
+          <td class="font-bold text-fg">${fmtNum(st.last, 2)}</td>
+          <td>${fmtNum(st.median, 2)}</td>
+          <td>${fmtNum(st.avg, 2)}</td>
+          <td>${fmtNum(st.stddev, 3)}</td>
+          <td style="${deltaStyle(st.zscore)}; font-weight:700;">${fmtNum(st.zscore, 2, true)}</td>
+          <td>${fmtPct(st.percentile, 2)}</td>
+        </tr>`;
+      }).join("");
+      document.getElementById("pc-stats-footnote").textContent =
+        `Dynamic window: ${fmtDateShort(dates[0])} – ${fmtDateShort(dates[dates.length - 1])} (${dates.length.toLocaleString()} trading days · ${STATE.pcaMode === "fixed" ? "GS Exhibit 45 Fixed Loadings" : "Empirical SVD PCA"})`;
+
+      // 4 PC Factor KPI Cards
+      const kpiGrid = document.getElementById("pc-kpi-grid");
+      kpiGrid.innerHTML = DATA.latest.pcs.map((pc, idx) => {
+        const spec = PC_SPECS[idx];
+        const col = cssVar(spec.css);
+        const val = STATE.pcaMode === "fixed" ? pc.value : pc.empirical_value;
+        const wow = STATE.pcaMode === "fixed" ? pc.wow_delta : pc.empirical_wow_delta;
+        const z5 = STATE.pcaMode === "fixed" ? pc.zscore_5y : pc.empirical_zscore_5y;
+        const p5 = STATE.pcaMode === "fixed" ? pc.percentile_5y : pc.empirical_percentile_5y;
+        const r2 = STATE.pcaMode === "fixed" ? pc.exhibit45_r2_pct : pc.empirical_r2_pct;
+        return `<div class="surface-card p-3.5 space-y-2" style="border-top: 3px solid ${col};">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-fg">${spec.code}: ${pc.name}</span>
+            <span class="font-mono-num text-xs text-muted">R² ${fmtPct(r2, 1)}</span>
+          </div>
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="font-mono-num text-2xl font-bold text-fg">${fmtNum(val, 2, true)}</span>
+            <span class="font-mono-num text-xs font-semibold" style="${deltaStyle(wow)}">WoW ${fmtNum(wow, 2, true)}</span>
+          </div>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs font-mono-num text-muted">
+              <span>5Y Z: <strong style="${deltaStyle(z5)}">${fmtNum(z5, 2, true)}σ</strong></span>
+              <span>5Y Pct: <strong class="text-fg">${fmtPct(p5, 1)}</strong></span>
+            </div>
+            <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--sidebar);">
+              <div class="h-full rounded-full" style="width:${Math.max(2, Math.min(100, p5 || 0))}%; background-color:${col};"></div>
+            </div>
+          </div>
+          <p class="text-xs text-muted leading-snug">${escapeHtml(pc.interpretation)}</p>
+        </div>`;
+      }).join("");
+
+      // Macro Regime Banner
+      const mr = DATA.latest.macro_regime;
+      const hl = DATA.latest.headline;
+      document.getElementById("regime-title").textContent = mr.label;
+      document.getElementById("regime-summary").textContent = mr.summary;
+      document.getElementById("regime-corr").textContent = fmtNum(mr.cross_asset_corr_1m, 2);
+      document.getElementById("regime-rai").textContent = fmtNum(hl.value, 2, true);
+    }
+
+    /* ============================================================
+       6. TAB 2 RENDERER — HEADLINE RAI, MOMENTUM & SUBINDICES
+       ============================================================ */
+    function renderTabHeadline() {
+      const hl = DATA.latest.headline;
+      const mr = DATA.latest.macro_regime;
+      document.getElementById("hl-kpi-row").innerHTML = [
+        { k: "Headline GS RAI (GSRAII)", v: fmtNum(hl.value, 2, true), sub: `WoW ${fmtNum(hl.wow_delta, 2, true)} · 5Y Pct ${fmtPct(hl.percentile_5y, 1)}`, style: deltaStyle(hl.value) },
+        { k: "RAI Momentum (GSRAIM)", v: fmtNum(hl.momentum, 2, true), sub: `3M change z-score · WoW ${fmtNum(hl.momentum_wow, 2, true)}`, style: deltaStyle(hl.momentum) },
+        { k: "Active Regime Stance", v: hl.regime_label, sub: `5Y Z-score ${fmtNum(hl.zscore_5y, 2, true)}σ`, style: "color: var(--foreground)" },
+        { k: "1M Cross-Asset Corr", v: fmtNum(mr.cross_asset_corr_1m, 2), sub: `Stress alert ≥ 0.65 · WoW ${fmtNum(mr.cross_asset_corr_wow, 2, true)}`, style: mr.cross_asset_corr_1m >= 0.65 ? "color: var(--error)" : "color: var(--foreground)" }
+      ].map(c => `<div class="surface-card p-3.5 space-y-1">
+        <div class="text-xs font-semibold text-muted">${c.k}</div>
+        <div class="font-mono-num text-xl font-bold" style="${c.style}">${c.v}</div>
+        <div class="font-mono-num text-xs text-muted">${c.sub}</div>
+      </div>`).join("");
+
+      const { start, end } = getSliceIndices(STATE.hlRange);
+      const dates = DATA.dates.slice(start, end + 1);
+      const rai = DATA.series.headline.rai_headline.slice(start, end + 1);
+      const mom = DATA.series.headline.rai_momentum.slice(start, end + 1);
+      const corr = DATA.series.headline.cross_asset_corr_1m.slice(start, end + 1);
+
+      renderHeadlineMainChart(dates, rai, mom);
+      renderSubindicesChart(dates, start, end);
+      renderCorrChart(dates, corr, rai);
+    }
+
+    function renderHeadlineMainChart(dates, rai, mom) {
+      const wrap = document.getElementById("hl-main-chart");
+      const W = Math.max(320, wrap.clientWidth || 960);
+      const H = 320, padL = 16, padR = 46, padT = 18, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      let minY = -2.2, maxY = 1.4;
+      for (let i = 0; i < dates.length; i++) {
+        for (const v of [rai[i], mom[i]]) {
+          if (v !== null && v !== undefined) { minY = Math.min(minY, v); maxY = Math.max(maxY, v); }
+        }
+      }
+      const yInfo = niceTicks(minY - 0.15, maxY + 0.15, 7);
+      const xOf = i => padL + (i / Math.max(1, dates.length - 1)) * plotW;
+      const yOf = v => padT + ((yInfo.hi - v) / (yInfo.hi - yInfo.lo)) * plotH;
+      const y0 = yOf(0);
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      // Contrarian shading below -1.5
+      if (yInfo.lo < -1.5) {
+        const yNeg = yOf(-1.5);
+        svg += `<rect x="${padL}" y="${yNeg.toFixed(1)}" width="${plotW}" height="${Math.max(0, H - padB - yNeg).toFixed(1)}" fill="${cssVar("--error")}" fill-opacity="0.06" />`;
+      }
+      if (yInfo.hi > 1.0) {
+        const yPos = yOf(1.0);
+        svg += `<rect x="${padL}" y="${padT}" width="${plotW}" height="${Math.max(0, yPos - padT).toFixed(1)}" fill="${cssVar("--warning")}" fill-opacity="0.07" />`;
+      }
+      yInfo.ticks.forEach(t => {
+        const y = yOf(t);
+        const isZero = Math.abs(t) < 1e-9;
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isZero ? cssVar("--zero-line") : gridColor}" stroke-width="${isZero ? 1.5 : 1}" ${isZero ? "" : 'stroke-dasharray="3,3"'} />`;
+        svg += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" fill="${mutedColor}" class="font-mono-num">${t.toFixed(1)}</text>`;
+      });
+      // Threshold lines
+      [{ v: 1.0, col: cssVar("--warning"), lbl: "+1.0" }, { v: -1.5, col: cssVar("--error"), lbl: "-1.5" }, { v: -2.0, col: cssVar("--error"), lbl: "-2.0" }].forEach(th => {
+        if (th.v >= yInfo.lo && th.v <= yInfo.hi) {
+          const y = yOf(th.v);
+          svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${th.col}" stroke-width="1" stroke-dasharray="4,4" stroke-opacity="0.7" />`;
+        }
+      });
+      buildDateTicks(dates, W < 600 ? 4 : 7).forEach(tk => {
+        const x = xOf(tk.idx);
+        svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${tk.label}</text>`;
+      });
+
+      // Momentum area bars (downsampled cleanly if many days)
+      const stride = Math.max(1, Math.floor(dates.length / 260));
+      const barW = Math.max(1.4, (plotW / (dates.length / stride)) * 0.72);
+      const momCol = cssVar("--pc2");
+      for (let i = 0; i < dates.length; i += stride) {
+        const v = mom[i];
+        if (v === null || v === undefined) continue;
+        const x = xOf(i) - barW / 2;
+        const y = yOf(v);
+        const top = Math.min(y, y0);
+        const h = Math.max(0.8, Math.abs(y - y0));
+        svg += `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${momCol}" fill-opacity="0.52" />`;
+      }
+
+      // Headline RAI Line
+      const pts = rai.map((v, i) => (v === null || v === undefined ? null : [xOf(i), yOf(v)]));
+      svg += `<path d="${buildPath(pts)}" fill="none" stroke="${cssVar("--pc1")}" stroke-width="2.1" stroke-linejoin="round" />`;
+      svg += `<line id="hl-xhair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${mutedColor}" stroke-width="1" stroke-dasharray="3,3" style="display:none;" />`;
+      svg += `<circle id="hl-dot" cx="0" cy="0" r="4" fill="${cssVar("--pc1")}" stroke="${cssVar("--card")}" stroke-width="1.5" style="display:none;" />`;
+      svg += `<rect id="hl-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      const hit = document.getElementById("hl-hit");
+      const xhair = document.getElementById("hl-xhair");
+      const dot = document.getElementById("hl-dot");
+      hit.addEventListener("mousemove", e => {
+        const rect = hit.getBoundingClientRect();
+        const idx = Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * (dates.length - 1));
+        const x = xOf(idx);
+        xhair.setAttribute("x1", x.toFixed(1)); xhair.setAttribute("x2", x.toFixed(1)); xhair.style.display = "block";
+        if (rai[idx] !== null && rai[idx] !== undefined) {
+          dot.setAttribute("cx", x.toFixed(1)); dot.setAttribute("cy", yOf(rai[idx]).toFixed(1)); dot.style.display = "block";
+        }
+        showTooltip(e, `<div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline text-fg">${fmtDateShort(dates[idx])}</div>
+          <div class="flex justify-between gap-4 py-0.5"><span>Headline RAI</span><strong class="font-mono-num">${fmtNum(rai[idx], 3, true)}</strong></div>
+          <div class="flex justify-between gap-4 py-0.5"><span>RAI Momentum</span><strong class="font-mono-num">${fmtNum(mom[idx], 3, true)}</strong></div>`);
+      });
+      hit.addEventListener("mouseleave", () => { xhair.style.display = "none"; dot.style.display = "none"; hideTooltip(); });
+    }
+
+    function renderSubindicesChart(dates, start, end) {
+      // Subindex KPI strip
+      document.getElementById("sub-kpi-row").innerHTML = DATA.latest.subindices.map(sub => {
+        const spec = SUB_SPECS.find(x => x.id === sub.id) || { css: "--pc1" };
+        const col = cssVar(spec.css);
+        return `<div class="surface-subtle rounded-lg p-2.5 space-y-0.5" style="border-left: 3px solid ${col};">
+          <div class="flex items-center justify-between text-xs"><span class="font-semibold text-fg">${sub.name}</span><span class="font-mono-num text-muted">n=${sub.count}</span></div>
+          <div class="flex items-baseline justify-between font-mono-num">
+            <span class="text-base font-bold text-fg">${fmtNum(sub.value, 2, true)}</span>
+            <span class="text-xs font-semibold" style="${deltaStyle(sub.wow_delta)}">${fmtNum(sub.wow_delta, 2, true)}</span>
+          </div>
+          <div class="font-mono-num text-xs text-muted">5Y Pct ${fmtPct(sub.percentile_5y, 0)}</div>
+        </div>`;
+      }).join("");
+
+      document.getElementById("sub-legend").innerHTML = SUB_SPECS.map(s => {
+        const dim = STATE.hiddenSubs.has(s.id) ? "dimmed" : "";
+        return `<button type="button" class="legend-item ${dim}" onclick="toggleSubSeries('${s.id}')">
+          <span class="swatch-sq" style="background-color:${cssVar(s.css)};"></span><span>${s.label}</span>
+        </button>`;
+      }).join("");
+
+      const wrap = document.getElementById("sub-chart");
+      const W = Math.max(320, wrap.clientWidth || 960);
+      const H = 300, padL = 16, padR = 46, padT = 16, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const sliced = {};
+      let minY = -2, maxY = 1.5;
+      SUB_SPECS.forEach(s => {
+        sliced[s.id] = (DATA.series.subindices[s.id] || []).slice(start, end + 1);
+        if (STATE.hiddenSubs.has(s.id)) return;
+        for (const v of sliced[s.id]) {
+          if (v !== null && v !== undefined) { minY = Math.min(minY, v); maxY = Math.max(maxY, v); }
+        }
+      });
+      const yInfo = niceTicks(minY - 0.2, maxY + 0.2, 6);
+      const xOf = i => padL + (i / Math.max(1, dates.length - 1)) * plotW;
+      const yOf = v => padT + ((yInfo.hi - v) / (yInfo.hi - yInfo.lo)) * plotH;
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      yInfo.ticks.forEach(t => {
+        const y = yOf(t);
+        const isZero = Math.abs(t) < 1e-9;
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${isZero ? cssVar("--zero-line") : gridColor}" stroke-width="${isZero ? 1.5 : 1}" ${isZero ? "" : 'stroke-dasharray="3,3"'} />`;
+        svg += `<text x="${W - padR + 8}" y="${(y + 4).toFixed(1)}" fill="${mutedColor}" class="font-mono-num">${t.toFixed(1)}</text>`;
+      });
+      buildDateTicks(dates, W < 600 ? 4 : 7).forEach(tk => {
+        svg += `<text x="${xOf(tk.idx).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${tk.label}</text>`;
+      });
+      SUB_SPECS.forEach(s => {
+        if (STATE.hiddenSubs.has(s.id)) return;
+        const pts = sliced[s.id].map((v, i) => (v === null || v === undefined ? null : [xOf(i), yOf(v)]));
+        svg += `<path d="${buildPath(pts)}" fill="none" stroke="${cssVar(s.css)}" stroke-width="1.65" stroke-linejoin="round" />`;
+      });
+      svg += `<line id="sub-xhair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${mutedColor}" stroke-width="1" stroke-dasharray="3,3" style="display:none;" />`;
+      svg += `<rect id="sub-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      const hit = document.getElementById("sub-hit");
+      const xhair = document.getElementById("sub-xhair");
+      hit.addEventListener("mousemove", e => {
+        const rect = hit.getBoundingClientRect();
+        const idx = Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * (dates.length - 1));
+        const x = xOf(idx);
+        xhair.setAttribute("x1", x.toFixed(1)); xhair.setAttribute("x2", x.toFixed(1)); xhair.style.display = "block";
+        let html = `<div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline text-fg">${fmtDateShort(dates[idx])}</div>`;
+        SUB_SPECS.forEach(s => {
+          if (STATE.hiddenSubs.has(s.id)) return;
+          html += `<div class="flex justify-between gap-4 py-0.5"><span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${cssVar(s.css)};"></span>${s.label}</span><strong class="font-mono-num">${fmtNum(sliced[s.id][idx], 2, true)}</strong></div>`;
+        });
+        showTooltip(e, html);
+      });
+      hit.addEventListener("mouseleave", () => { xhair.style.display = "none"; hideTooltip(); });
+    }
+
+    function renderCorrChart(dates, corr, rai) {
+      const wrap = document.getElementById("corr-chart");
+      const W = Math.max(320, wrap.clientWidth || 960);
+      const H = 260, padL = 44, padR = 46, padT = 16, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const yL = v => padT + ((1.0 - v) / 1.2) * plotH; // [-0.2, 1.0]
+      const yR = v => padT + ((v - (-2.5)) / (2.0 - (-2.5))) * plotH; // inverted: -2.5 at top, +2.0 at bottom
+      const xOf = i => padL + (i / Math.max(1, dates.length - 1)) * plotW;
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      [-0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0].forEach(t => {
+        const y = yL(t);
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="3,3" />`;
+        svg += `<text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${t.toFixed(1)}</text>`;
+      });
+      // 0.65 stress threshold
+      const yStress = yL(0.65);
+      svg += `<line x1="${padL}" y1="${yStress.toFixed(1)}" x2="${W - padR}" y2="${yStress.toFixed(1)}" stroke="${cssVar("--error")}" stroke-dasharray="4,3" stroke-width="1.1" />`;
+      [-2.0, -1.0, 0.0, 1.0, 2.0].forEach(r => {
+        svg += `<text x="${W - padR + 7}" y="${(yR(r) + 4).toFixed(1)}" fill="${mutedColor}" class="font-mono-num">${r.toFixed(1)}</text>`;
+      });
+      buildDateTicks(dates, W < 600 ? 4 : 7).forEach(tk => {
+        svg += `<text x="${xOf(tk.idx).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${tk.label}</text>`;
+      });
+      const ptsCorr = corr.map((v, i) => (v === null || v === undefined ? null : [xOf(i), yL(Math.max(-0.2, Math.min(1.0, v)))]));
+      const ptsRai = rai.map((v, i) => (v === null || v === undefined ? null : [xOf(i), yR(Math.max(-2.5, Math.min(2.0, v)))]));
+      svg += `<path d="${buildPath(ptsCorr)}" fill="none" stroke="${cssVar("--pc2")}" stroke-width="1.6" />`;
+      svg += `<path d="${buildPath(ptsRai)}" fill="none" stroke="${cssVar("--pc1")}" stroke-width="1.6" stroke-opacity="0.9" />`;
+      svg += `<rect id="corr-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      const hit = document.getElementById("corr-hit");
+      hit.addEventListener("mousemove", e => {
+        const rect = hit.getBoundingClientRect();
+        const idx = Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * (dates.length - 1));
+        showTooltip(e, `<div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline text-fg">${fmtDateShort(dates[idx])}</div>
+          <div class="flex justify-between gap-4 py-0.5"><span>1M Pairwise Corr</span><strong class="font-mono-num">${fmtNum(corr[idx], 3)}</strong></div>
+          <div class="flex justify-between gap-4 py-0.5"><span>Headline RAI</span><strong class="font-mono-num">${fmtNum(rai[idx], 2, true)}</strong></div>`);
+      });
+      hit.addEventListener("mouseleave", hideTooltip);
+    }
+
+    /* ============================================================
+       7. TAB 3 RENDERER — 27-COMPONENT R2 & LOADING MATRIX
+       ============================================================ */
+    function renderTabComponents() {
+      renderR2BarChart();
+      renderComponentsTable();
+    }
+
+    function renderR2BarChart() {
+      const wrap = document.getElementById("r2-bar-chart");
+      const r2Pcts = DATA.meta.empirical_pca_info.r2_pct || [36, 12, 10, 6];
+      const lambdas = r2Pcts.map(p => (27 * p) / 100);
+      const rows = DATA.components.map(c => {
+        const L = c.fixed_loadings || [0, 0, 0, 0];
+        let vals = L.map((lv, k) => Math.min(100, lv * lv * lambdas[k] * 100));
+        const sum = vals.reduce((a, b) => a + b, 0);
+        if (sum > 98) vals = vals.map(v => (v / sum) * 98);
+        return { name: c.name, asset_class: c.asset_class, r2: vals, total: vals.reduce((a, b) => a + b, 0) };
+      }).sort((a, b) => b.total - a.total);
+
+      const W = Math.max(540, wrap.clientWidth || 960);
+      const H = 315, padL = 42, padR = 16, padT = 16, padB = 98;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const yOf = v => padT + ((100 - v) / 100) * plotH;
+      const barSlot = plotW / rows.length;
+      const barW = Math.max(8, barSlot * 0.62);
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+      const cols = [cssVar("--pc1"), cssVar("--pc2"), cssVar("--pc3"), cssVar("--pc4")];
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      [0, 20, 40, 60, 80, 100].forEach(t => {
+        const y = yOf(t);
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="3,3" />`;
+        svg += `<text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${t}%</text>`;
+      });
+
+      rows.forEach((row, i) => {
+        const cx = padL + i * barSlot + barSlot / 2;
+        const x = cx - barW / 2;
+        let cum = 0;
+        row.r2.forEach((v, k) => {
+          const y1 = yOf(cum + v);
+          const y0 = yOf(cum);
+          const h = Math.max(0, y0 - y1);
+          svg += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${cols[k]}" data-idx="${i}" class="r2-bar-seg" />`;
+          cum += v;
+        });
+        svg += `<rect x="${(cx - barSlot / 2).toFixed(1)}" y="${padT}" width="${barSlot.toFixed(1)}" height="${plotH}" fill="transparent" data-idx="${i}" class="r2-hover-col" style="cursor:pointer;" />`;
+        const shortName = row.name.length > 16 ? row.name.slice(0, 15) + "…" : row.name;
+        svg += `<text x="${cx.toFixed(1)}" y="${H - padB + 10}" transform="rotate(-48 ${cx.toFixed(1)} ${H - padB + 10})" text-anchor="end" fill="${mutedColor}">${escapeHtml(shortName)}</text>`;
+      });
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      wrap.querySelectorAll(".r2-hover-col").forEach(el => {
+        el.addEventListener("mousemove", e => {
+          const r = rows[+el.dataset.idx];
+          showTooltip(e, `<div class="font-bold pb-1 mb-1 border-b border-hairline text-fg">${escapeHtml(r.name)}</div>
+            <div class="text-xs text-muted mb-1">${r.asset_class} · Total R²: <strong class="text-fg font-mono-num">${r.total.toFixed(1)}%</strong></div>
+            ${PC_SPECS.map((s, k) => `<div class="flex justify-between gap-4 py-0.5"><span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${cols[k]};"></span>${s.code}</span><strong class="font-mono-num">${r.r2[k].toFixed(1)}%</strong></div>`).join("")}`);
+        });
+        el.addEventListener("mouseleave", hideTooltip);
+      });
+    }
+
+    function loadingCellBg(v) {
+      const a = Math.min(0.32, Math.abs(v) * 0.58);
+      if (a < 0.04) return "";
+      return v > 0
+        ? `background-color: color-mix(in srgb, var(--success) ${Math.round(a * 100)}%, transparent);`
+        : `background-color: color-mix(in srgb, var(--error) ${Math.round(a * 100)}%, transparent);`;
+    }
+
+    function renderComponentsTable() {
+      const q = (document.getElementById("comp-search")?.value || "").trim().toLowerCase();
+      let items = DATA.components.filter(c => {
+        if (STATE.compFilter !== "All" && c.asset_class !== STATE.compFilter) return false;
+        if (q && !c.name.toLowerCase().includes(q) && !c.asset_class.toLowerCase().includes(q) && !(c.source || "").toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const { col, dir } = STATE.compSort;
+      const getVal = c => {
+        if (col === "l_pc1") return c.fixed_loadings[0];
+        if (col === "l_pc2") return c.fixed_loadings[1];
+        if (col === "l_pc3") return c.fixed_loadings[2];
+        if (col === "l_pc4") return c.fixed_loadings[3];
+        if (col === "c_pc1") return c.pc_contributions[0];
+        return c[col];
+      };
+      items.sort((a, b) => {
+        const va = getVal(a), vb = getVal(b);
+        if (typeof va === "string") return dir === "asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+        return dir === "asc" ? (va ?? -999) - (vb ?? -999) : (vb ?? -999) - (va ?? -999);
+      });
+
+      document.getElementById("comp-tbody").innerHTML = items.map(c => {
+        const z = c.latest_z;
+        const barPct = Math.min(50, Math.abs(z || 0) * 16);
+        const barLeft = z >= 0 ? 50 : 50 - barPct;
+        const barCol = z >= 0 ? cssVar("--success") : cssVar("--error");
+        const proxyTone = c.proxy_type === "Exact" ? "tone-bullish" : c.proxy_type === "ETF Proxy" ? "tone-neutral" : "tone-caution";
+        return `<tr>
+          <td class="font-sans font-semibold text-fg">${escapeHtml(c.name)}</td>
+          <td class="font-sans text-muted">${escapeHtml(c.asset_class)}</td>
+          <td>
+            <div class="inline-flex items-center gap-2 justify-end">
+              <span class="relative inline-block w-14 h-2 rounded" style="background-color:var(--sidebar);">
+                <span style="position:absolute;left:50%;top:0;bottom:0;width:1px;background-color:var(--border);"></span>
+                <span style="position:absolute;left:${barLeft}%;width:${barPct}%;top:0;bottom:0;background-color:${barCol};border-radius:2px;"></span>
+              </span>
+              <span class="font-bold" style="${deltaStyle(z)}">${fmtNum(z, 2, true)}</span>
+            </div>
+          </td>
+          <td style="${deltaStyle(c.wow_delta)}">${fmtNum(c.wow_delta, 2, true)}</td>
+          <td style="${deltaStyle(c.mom_delta)}">${fmtNum(c.mom_delta, 2, true)}</td>
+          <td>${fmtPct(c.percentile_5y, 1)}</td>
+          <td style="${loadingCellBg(c.fixed_loadings[0])}">${fmtNum(c.fixed_loadings[0], 2, true)}</td>
+          <td style="${loadingCellBg(c.fixed_loadings[1])}">${fmtNum(c.fixed_loadings[1], 2, true)}</td>
+          <td style="${loadingCellBg(c.fixed_loadings[2])}">${fmtNum(c.fixed_loadings[2], 2, true)}</td>
+          <td style="${loadingCellBg(c.fixed_loadings[3])}">${fmtNum(c.fixed_loadings[3], 2, true)}</td>
+          <td style="${deltaStyle(c.pc_contributions[0])}; font-weight:600;">${fmtNum(c.pc_contributions[0], 2, true)}</td>
+          <td><span class="badge-tone ${proxyTone}" style="padding:1px 7px;">${escapeHtml(c.proxy_type)}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    /* ============================================================
+       8. TAB 4 RENDERER — CROSS-ASSET BETAS & CONTRARIAN STUDY
+       ============================================================ */
+    function renderTabCrossAsset() {
+      renderTstatScatter("scatter-pc1-pc2", 0, 1, "PC1: Better Global Growth (t-stat)", "PC2: Easier Monetary Policy (t-stat)");
+      renderTstatScatter("scatter-pc1-pc3", 0, 2, "PC1: Better Global Growth (t-stat)", "PC3: Weaker US$ (t-stat)");
+      renderAvfScatter();
+      renderRollingBetas();
+      renderContrarianSection();
+    }
+
+    function groupColor(g) {
+      const m = { Equities: "--sub-equity", Bonds: "--sub-bonds", Credit: "--sub-credit", FX: "--sub-fx", Commodities: "--pc3", "Equity Styles": "--chart-6" };
+      return cssVar(m[g] || "--pc1");
+    }
+
+    function renderTstatScatter(elId, ix, iy, xLabel, yLabel) {
+      const wrap = document.getElementById(elId);
+      const assets = DATA.cross_asset.assets || [];
+      const W = Math.max(300, wrap.clientWidth || 480);
+      const H = 310, padL = 46, padR = 24, padT = 18, padB = 38;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      let minX = -20, maxX = 25, minY = -15, maxY = 25;
+      assets.forEach(a => {
+        const vx = a.t_stats[ix], vy = a.t_stats[iy];
+        if (vx != null) { minX = Math.min(minX, vx); maxX = Math.max(maxX, vx); }
+        if (vy != null) { minY = Math.min(minY, vy); maxY = Math.max(maxY, vy); }
+      });
+      const xInfo = niceTicks(minX - 2, maxX + 3, 6);
+      const yInfo = niceTicks(minY - 2, maxY + 3, 6);
+      const xOf = v => padL + ((v - xInfo.lo) / (xInfo.hi - xInfo.lo)) * plotW;
+      const yOf = v => padT + ((yInfo.hi - v) / (yInfo.hi - yInfo.lo)) * plotH;
+      const gridColor = cssVar("--card-border");
+      const zeroColor = cssVar("--zero-line");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      xInfo.ticks.forEach(t => {
+        const x = xOf(t);
+        const z = Math.abs(t) < 1e-9;
+        svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${z ? zeroColor : gridColor}" stroke-width="${z ? 1.4 : 0.8}" ${z ? "" : 'stroke-dasharray="3,3"'} />`;
+        svg += `<text x="${x.toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${t}</text>`;
+      });
+      yInfo.ticks.forEach(t => {
+        const y = yOf(t);
+        const z = Math.abs(t) < 1e-9;
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${z ? zeroColor : gridColor}" stroke-width="${z ? 1.4 : 0.8}" ${z ? "" : 'stroke-dasharray="3,3"'} />`;
+        svg += `<text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${t}</text>`;
+      });
+      svg += `<text x="${padL + plotW / 2}" y="${H - 5}" text-anchor="middle" fill="${mutedColor}" font-weight="600">${xLabel}</text>`;
+
+      // Simple greedy label de-overlap
+      const placed = [];
+      assets.forEach((a, idx) => {
+        const vx = a.t_stats[ix], vy = a.t_stats[iy];
+        if (vx == null || vy == null) return;
+        const cx = xOf(vx), cy = yOf(vy);
+        const col = groupColor(a.group);
+        svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${col}" stroke="${cssVar("--card")}" stroke-width="1.2" data-idx="${idx}" class="ts-dot" style="cursor:pointer;" />`;
+        const overlaps = placed.some(p => Math.abs(p.x - cx) < 42 && Math.abs(p.y - cy) < 14);
+        if (!overlaps) {
+          const anchor = cx > W - padR - 50 ? "end" : "start";
+          const dx = anchor === "end" ? -7 : 7;
+          svg += `<text x="${(cx + dx).toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="${anchor}" fill="${cssVar("--foreground")}" font-weight="600" style="pointer-events:none;">${escapeHtml(a.ticker)}</text>`;
+          placed.push({ x: cx, y: cy });
+        }
+      });
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      wrap.querySelectorAll(".ts-dot").forEach(dot => {
+        dot.addEventListener("mousemove", e => {
+          const a = assets[+dot.dataset.idx];
+          showTooltip(e, `<div class="font-bold pb-1 mb-1 border-b border-hairline text-fg">${escapeHtml(a.ticker)} — ${escapeHtml(a.name)}</div>
+            <div class="text-xs text-muted mb-1">${a.group} · R²: <strong class="font-mono-num text-fg">${fmtPct(a.r2_total, 1)}</strong></div>
+            <div class="flex justify-between gap-4"><span>PC1 t-stat</span><strong class="font-mono-num">${fmtNum(a.t_stats[0], 2, true)}</strong></div>
+            <div class="flex justify-between gap-4"><span>PC2 t-stat</span><strong class="font-mono-num">${fmtNum(a.t_stats[1], 2, true)}</strong></div>
+            <div class="flex justify-between gap-4"><span>PC3 t-stat</span><strong class="font-mono-num">${fmtNum(a.t_stats[2], 2, true)}</strong></div>
+            <div class="flex justify-between gap-4"><span>PC4 t-stat</span><strong class="font-mono-num">${fmtNum(a.t_stats[3], 2, true)}</strong></div>`);
+        });
+        dot.addEventListener("mouseleave", hideTooltip);
+      });
+    }
+
+    function renderAvfScatter() {
+      const wrap = document.getElementById("avf-scatter");
+      const lb = STATE.avfLookback;
+      const pts = (DATA.cross_asset.assets || []).map(a => {
+        const d = a.lookbacks?.[lb];
+        if (!d || d.actual_pct == null || d.fitted_pct == null) return null;
+        return { ticker: a.ticker, name: a.name, group: a.group, actual: d.actual_pct, fitted: d.fitted_pct, residual: d.residual_pct };
+      }).filter(Boolean);
+
+      const W = Math.max(300, wrap.clientWidth || 480);
+      const H = 300, padL = 48, padR = 24, padT = 18, padB = 38;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      let lo = -10, hi = 10;
+      pts.forEach(p => { lo = Math.min(lo, p.actual, p.fitted); hi = Math.max(hi, p.actual, p.fitted); });
+      const info = niceTicks(lo - 2, hi + 2, 6);
+      const xOf = v => padL + ((v - info.lo) / (info.hi - info.lo)) * plotW;
+      const yOf = v => padT + ((info.hi - v) / (info.hi - info.lo)) * plotH;
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      info.ticks.forEach(t => {
+        const x = xOf(t), y = yOf(t);
+        svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${gridColor}" stroke-dasharray="3,3" />`;
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="3,3" />`;
+        svg += `<text x="${x.toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${t}%</text>`;
+        svg += `<text x="${padL - 7}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${t}%</text>`;
+      });
+      // 45-degree fair-value diagonal
+      svg += `<line x1="${xOf(info.lo).toFixed(1)}" y1="${yOf(info.lo).toFixed(1)}" x2="${xOf(info.hi).toFixed(1)}" y2="${yOf(info.hi).toFixed(1)}" stroke="${cssVar("--zero-line")}" stroke-width="1.3" stroke-dasharray="5,4" />`;
+      svg += `<text x="${padL + plotW / 2}" y="${H - 5}" text-anchor="middle" fill="${mutedColor}" font-weight="600">Fitted Return (${lb}) vs. Actual Return (Y-axis)</text>`;
+
+      const placed = [];
+      pts.forEach((p, idx) => {
+        const cx = xOf(p.fitted), cy = yOf(p.actual);
+        const col = p.residual >= 0 ? cssVar("--success") : cssVar("--error");
+        svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${col}" stroke="${cssVar("--card")}" stroke-width="1.2" data-idx="${idx}" class="avf-dot" style="cursor:pointer;" />`;
+        const overlaps = placed.some(q => Math.abs(q.x - cx) < 42 && Math.abs(q.y - cy) < 14);
+        if (!overlaps) {
+          svg += `<text x="${(cx + 6).toFixed(1)}" y="${(cy + 4).toFixed(1)}" fill="${cssVar("--foreground")}" font-weight="600" style="pointer-events:none;">${escapeHtml(p.ticker)}</text>`;
+          placed.push({ x: cx, y: cy });
+        }
+      });
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      wrap.querySelectorAll(".avf-dot").forEach(dot => {
+        dot.addEventListener("mousemove", e => {
+          const p = pts[+dot.dataset.idx];
+          showTooltip(e, `<div class="font-bold pb-1 mb-1 border-b border-hairline text-fg">${escapeHtml(p.ticker)} — ${escapeHtml(p.name)}</div>
+            <div class="flex justify-between gap-4"><span>Actual (${lb})</span><strong class="font-mono-num">${fmtPct(p.actual, 2, true)}</strong></div>
+            <div class="flex justify-between gap-4"><span>RAI Fitted (${lb})</span><strong class="font-mono-num">${fmtPct(p.fitted, 2, true)}</strong></div>
+            <div class="flex justify-between gap-4"><span>Residual</span><strong class="font-mono-num" style="${deltaStyle(p.residual)}">${fmtPct(p.residual, 2, true)}</strong></div>`);
+        });
+        dot.addEventListener("mouseleave", hideTooltip);
+      });
+
+      const byRes = [...pts].sort((a, b) => b.residual - a.residual);
+      const topOver = byRes.slice(0, 2), topUnder = byRes.slice(-2).reverse();
+      document.getElementById("avf-outliers").innerHTML =
+        `<span class="text-muted">Overshoot:</span>` +
+        topOver.map(p => `<span class="badge-tone tone-bullish">${p.ticker} ${fmtPct(p.residual, 1, true)}</span>`).join("") +
+        `<span class="text-muted ml-2">Undershoot:</span>` +
+        topUnder.map(p => `<span class="badge-tone tone-bearish">${p.ticker} ${fmtPct(p.residual, 1, true)}</span>`).join("");
+    }
+
+    function renderRollingBetas() {
+      const wrap = document.getElementById("rolling-beta-chart");
+      const rb = DATA.cross_asset.rolling_betas_1y?.[STATE.rbAsset];
+      if (!rb) { wrap.innerHTML = `<div class="text-xs text-muted p-6">No rolling beta series available.</div>`; return; }
+      const dates = rb.dates || [];
+      const series = [
+        { k: "pc1", lbl: "PC1 Growth", col: cssVar("--pc1") },
+        { k: "pc2", lbl: "PC2 Policy", col: cssVar("--pc2") },
+        { k: "pc3", lbl: "PC3 Dollar", col: cssVar("--pc3") }
+      ];
+      let minY = -0.5, maxY = 0.5;
+      series.forEach(s => (rb[s.k] || []).forEach(v => { if (v != null) { minY = Math.min(minY, v); maxY = Math.max(maxY, v); } }));
+      const yInfo = niceTicks(minY - 0.1, maxY + 0.1, 6);
+      const W = Math.max(300, wrap.clientWidth || 480);
+      const H = 300, padL = 16, padR = 46, padT = 16, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const xOf = i => padL + (i / Math.max(1, dates.length - 1)) * plotW;
+      const yOf = v => padT + ((yInfo.hi - v) / (yInfo.hi - yInfo.lo)) * plotH;
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      yInfo.ticks.forEach(t => {
+        const y = yOf(t);
+        const z = Math.abs(t) < 1e-9;
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${z ? cssVar("--zero-line") : gridColor}" stroke-width="${z ? 1.4 : 1}" ${z ? "" : 'stroke-dasharray="3,3"'} />`;
+        svg += `<text x="${W - padR + 7}" y="${(y + 4).toFixed(1)}" fill="${mutedColor}" class="font-mono-num">${t.toFixed(1)}%</text>`;
+      });
+      buildDateTicks(dates, 5).forEach(tk => {
+        svg += `<text x="${xOf(tk.idx).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${tk.label}</text>`;
+      });
+      series.forEach(s => {
+        const pts = (rb[s.k] || []).map((v, i) => (v == null ? null : [xOf(i), yOf(v)]));
+        svg += `<path d="${buildPath(pts)}" fill="none" stroke="${s.col}" stroke-width="1.7" />`;
+      });
+      svg += `<rect id="rb-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      const hit = document.getElementById("rb-hit");
+      hit.addEventListener("mousemove", e => {
+        const rect = hit.getBoundingClientRect();
+        const idx = Math.round(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * (dates.length - 1));
+        showTooltip(e, `<div class="font-mono-num font-bold pb-1 mb-1 border-b border-hairline text-fg">${STATE.rbAsset} · ${fmtDateShort(dates[idx])}</div>
+          ${series.map(s => `<div class="flex justify-between gap-4 py-0.5"><span class="inline-flex items-center gap-1.5"><span class="swatch-sq" style="background-color:${s.col};"></span>${s.lbl}</span><strong class="font-mono-num">${fmtPct(rb[s.k][idx], 2, true)}</strong></div>`).join("")}`);
+      });
+      hit.addEventListener("mouseleave", hideTooltip);
+    }
+
+    function renderContrarianSection() {
+      const cs = DATA.contrarian_study;
+      const totalN = cs.unconditional?.n || 1;
+      const curRai = DATA.latest.headline.value;
+      const pill = document.getElementById("contrarian-current-pill");
+      pill.textContent = `Active: ${cs.current_context?.bucket || "--"} (1Y avg ${fmtPct(cs.current_context?.spx_1y_avg, 1, true)}, hit ${fmtPct(cs.current_context?.spx_1y_hit, 0)})`;
+      pill.className = "badge-tone font-mono-num tone-" + (DATA.latest.headline.regime_tone || "neutral");
+
+      const allRows = [
+        ...cs.above_buckets.map(r => ({ ...r, kind: "above" })),
+        ...cs.below_buckets.map(r => ({ ...r, kind: "below" })),
+        { ...cs.unconditional, kind: "base" }
+      ];
+      // Highlight closest matching threshold row
+      let activeRowIdx = -1;
+      if (curRai >= 0) {
+        const matches = allRows.map((r, i) => ({ r, i })).filter(x => x.r.kind === "above" && curRai >= x.r.threshold);
+        if (matches.length) activeRowIdx = matches[0].i;
+      } else {
+        const matches = allRows.map((r, i) => ({ r, i })).filter(x => x.r.kind === "below" && curRai <= x.r.threshold);
+        if (matches.length) activeRowIdx = matches[matches.length - 1].i;
+      }
+
+      document.getElementById("contrarian-tbody").innerHTML = allRows.map((r, idx) => {
+        const pctTime = (r.n / totalN) * 100;
+        const hi = idx === activeRowIdx ? "highlight-row" : "";
+        const baseStyle = r.kind === "base" ? "border-top: 2px solid var(--border); font-weight:700;" : "";
+        return `<tr class="${hi}" style="${baseStyle}">
+          <td class="font-sans font-semibold text-fg">${escapeHtml(r.bucket)}</td>
+          <td>${fmtPct(pctTime, 1)}</td>
+          <td style="${deltaStyle(r.fwd_1m_avg)}">${fmtPct(r.fwd_1m_avg, 1, true)}</td>
+          <td style="${deltaStyle(r.fwd_3m_avg)}">${fmtPct(r.fwd_3m_avg, 1, true)}</td>
+          <td style="${deltaStyle(r.fwd_6m_avg)}">${fmtPct(r.fwd_6m_avg, 1, true)}</td>
+          <td style="${deltaStyle(r.fwd_1y_avg)}; font-weight:700;">${fmtPct(r.fwd_1y_avg, 1, true)}</td>
+          <td>${fmtPct(r.fwd_1m_hit, 0)}</td>
+          <td>${fmtPct(r.fwd_3m_hit, 0)}</td>
+          <td>${fmtPct(r.fwd_6m_hit, 0)}</td>
+          <td class="font-bold text-fg">${fmtPct(r.fwd_1y_hit, 0)}</td>
+        </tr>`;
+      }).join("");
+
+      // 12M Scatter SVG
+      const wrap = document.getElementById("contrarian-scatter");
+      const sc = cs.scatter_12m || [];
+      const W = Math.max(280, wrap.clientWidth || 380);
+      const H = 300, padL = 46, padR = 16, padT = 16, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const xOf = v => padL + ((v - (-2.6)) / (1.8 - (-2.6))) * plotW;
+      const yOf = v => padT + ((65 - v) / (65 - (-35))) * plotH;
+      const gridColor = cssVar("--card-border");
+      const mutedColor = cssVar("--muted-foreground");
+
+      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="block w-full select-none">`;
+      [-20, 0, 20, 40, 60].forEach(t => {
+        const y = yOf(t);
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${t === 0 ? cssVar("--zero-line") : gridColor}" stroke-dasharray="${t === 0 ? "" : "3,3"}" />`;
+        svg += `<text x="${padL - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${t}%</text>`;
+      });
+      [-2.0, -1.0, 0.0, 1.0].forEach(t => {
+        const x = xOf(t);
+        svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${t === 0 ? cssVar("--zero-line") : gridColor}" stroke-dasharray="3,3" />`;
+        svg += `<text x="${x.toFixed(1)}" y="${H - padB + 14}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${t.toFixed(1)}</text>`;
+      });
+      // Vertical current RAI line
+      const cxCur = xOf(Math.max(-2.6, Math.min(1.8, curRai)));
+      svg += `<line x1="${cxCur.toFixed(1)}" y1="${padT}" x2="${cxCur.toFixed(1)}" y2="${H - padB}" stroke="${cssVar("--pc3")}" stroke-width="1.6" stroke-dasharray="4,3" />`;
+      svg += `<text x="${(cxCur + 4).toFixed(1)}" y="${padT + 12}" fill="${cssVar("--pc3")}" font-weight="700">Now (${fmtNum(curRai, 2)})</text>`;
+      const dotCol = cssVar("--pc1");
+      sc.forEach(p => {
+        const x = xOf(Math.max(-2.6, Math.min(1.8, p.rai)));
+        const y = yOf(Math.max(-35, Math.min(65, p.fwd_12m_pct)));
+        svg += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.3" fill="${dotCol}" fill-opacity="0.45" />`;
+      });
+      svg += `<text x="${padL + plotW / 2}" y="${H - 4}" text-anchor="middle" fill="${mutedColor}" font-weight="600">Headline RAI Level</text>`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+    }
+
+    /* ============================================================
+       9. TAB 5 RENDERER — CALIBRATION & DATA AUDIT
+       ============================================================ */
+    function renderTabAudit() {
+      const cal = DATA.calibration;
+      const rs = cal.rai_sample;
+      const emp = DATA.meta.empirical_pca_info;
+
+      document.getElementById("calib-kpi-row").innerHTML = [
+        { k: "Headline RAI vs. RAI_SAMPLE", v: "r = " + fmtNum(rs.headline_corr, 4), sub: `MAE ${fmtNum(rs.headline_mae, 4)} · 100% Dir Match`, tone: "color: var(--success)" },
+        { k: "11-Metric Ground Truth Avg", v: "r = " + fmtNum(rs.avg_corr, 4), sub: `Avg MAE ${fmtNum(rs.avg_mae, 4)} (Dec 1–10, 2021)`, tone: "color: var(--success)" },
+        { k: "Empirical PCA Variance", v: fmtPct(emp.cumulative_r2_pct, 2), sub: `PC1–PC4 (GS Paper: 64–65%)`, tone: "color: var(--foreground)" },
+        { k: "PC1 Cosine vs. Exhibit 45", v: fmtNum(emp.cosine_similarity_vs_exhibit45[0], 4), sub: `n = ${emp.n_obs.toLocaleString()} daily obs`, tone: "color: var(--success)" }
+      ].map(c => `<div class="surface-card p-3.5 space-y-1">
+        <div class="text-xs font-semibold text-muted">${c.k}</div>
+        <div class="font-mono-num text-xl font-bold" style="${c.tone}">${c.v}</div>
+        <div class="font-mono-num text-xs text-muted">${c.sub}</div>
+      </div>`).join("");
+
+      // Marquee 5Y table
+      document.getElementById("marquee-calib-tbody").innerHTML = (cal.marquee_5y?.series || []).map((row, idx) => {
+        const col = cssVar(PC_SPECS[idx]?.css || "--pc1");
+        return `<tr>
+          <td><span class="inline-flex items-center gap-2 font-sans font-semibold text-fg"><span class="swatch-sq" style="background-color:${col};"></span>${escapeHtml(row.label)}</span></td>
+          <td>${fmtNum(row.gs.low, 0)} / ${fmtNum(row.gs.high, 0)}</td>
+          <td>${fmtNum(row.fixed.low, 1)} / ${fmtNum(row.fixed.high, 1)}</td>
+          <td>${fmtNum(row.gs.stddev, 3)}</td>
+          <td class="font-bold text-fg">${fmtNum(row.fixed.stddev, 3)}</td>
+          <td>${fmtNum(row.empirical.stddev, 3)}</td>
+          <td>${fmtNum(row.gs.zscore, 2, true)}</td>
+          <td class="font-bold" style="${deltaStyle(row.fixed.zscore)}">${fmtNum(row.fixed.zscore, 2, true)}</td>
+          <td>${fmtPct(row.gs.percentile, 1)}</td>
+          <td class="font-bold text-fg">${fmtPct(row.fixed.percentile, 1)}</td>
+        </tr>`;
+      }).join("");
+
+      // RAI_SAMPLE.xls table
+      document.getElementById("sample-summary-badge").textContent = `11 Metrics · Avg r = ${fmtNum(rs.avg_corr, 3)} · Headline r = ${fmtNum(rs.headline_corr, 3)}`;
+      document.getElementById("sample-calib-tbody").innerHTML = (rs.metrics || []).map(m => {
+        const corrCol = m.corr >= 0.85 ? "color: var(--success)" : m.corr >= 0.6 ? "color: var(--warning)" : "color: var(--muted-foreground)";
+        return `<tr>
+          <td class="font-mono-num font-semibold text-fg">${escapeHtml(m.metric)}</td>
+          <td>${m.n_days}</td>
+          <td>${fmtNum(m.gs_mean, 4, true)}</td>
+          <td>${fmtNum(m.recon_mean, 4, true)}</td>
+          <td>${fmtNum(m.mae, 4)}</td>
+          <td style="${corrCol}; font-weight:700;">${fmtNum(m.corr, 4)}</td>
+          <td>${fmtPct(m.direction_match_pct, 1)}</td>
+          <td>${fmtPct(m.sign_match_pct, 1)}</td>
+        </tr>`;
+      }).join("");
+
+      // FRED OAS Validation
+      document.getElementById("fred-val-tbody").innerHTML = (cal.fred_oas_validation || []).map(f => `<tr>
+        <td class="font-sans font-semibold text-fg">${escapeHtml(f.label)}</td>
+        <td>${f.start} → ${f.end}</td>
+        <td>${f.n_days}</td>
+        <td style="color: var(--success); font-weight:700;">${fmtNum(f.z_corr, 4)}</td>
+      </tr>`).join("");
+
+      // Empirical PCA Diagnostics
+      document.getElementById("emp-pca-box").innerHTML = PC_SPECS.map((s, k) => {
+        const r2 = emp.r2_pct[k];
+        const cos = emp.cosine_similarity_vs_exhibit45[k];
+        const col = cssVar(s.css);
+        return `<div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-1.5 font-semibold text-fg"><span class="swatch-sq" style="background-color:${col};"></span>${s.label}</span>
+            <span class="font-mono-num text-muted">R² <strong class="text-fg">${fmtPct(r2, 2)}</strong> · Cos vs Ex.45 <strong class="text-fg">${fmtNum(cos, 3)}</strong></span>
+          </div>
+          <div class="w-full h-2 rounded-full overflow-hidden" style="background-color: var(--sidebar);">
+            <div class="h-full rounded-full" style="width:${Math.min(100, r2 * 2.2)}%; background-color:${col};"></div>
+          </div>
+        </div>`;
+      }).join("") + `<p class="text-xs text-muted pt-2 border-t border-hairline">Sample: ${emp.sample_start} to ${emp.sample_end} (${emp.n_obs.toLocaleString()} complete-case trading days). Cumulative 4-factor R² = <strong>${fmtPct(emp.cumulative_r2_pct, 2)}</strong>.</p>`;
+
+      // Provenance Table
+      document.getElementById("calib-note-text").textContent = cal.calibration_note || "";
+      document.getElementById("prov-tbody").innerHTML = DATA.components.map(c => {
+        const tone = c.proxy_type === "Exact" ? "tone-bullish" : c.proxy_type === "ETF Proxy" ? "tone-neutral" : "tone-caution";
+        return `<tr>
+          <td class="font-sans font-semibold text-fg">${escapeHtml(c.name)}</td>
+          <td class="font-sans text-muted">${escapeHtml(c.asset_class)}</td>
+          <td><span class="badge-tone ${tone}" style="padding:1px 7px;">${escapeHtml(c.proxy_type)}</span></td>
+          <td class="font-sans text-muted" style="text-align:left; max-width:280px; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.source)}</td>
+          <td>${c.first_date || "--"}</td>
+          <td class="font-semibold text-fg">${c.latest_date || "--"}</td>
+          <td>${fmtPct(c.coverage_pct, 1)}</td>
+          <td>${c.missing_days}</td>
+        </tr>`;
+      }).join("");
+
+      // Alert Log
+      const log = DATA.alert_history || [];
+      const logWrap = document.getElementById("alert-log-wrap");
+      if (!log.length) {
+        logWrap.innerHTML = `<div class="surface-subtle rounded-lg p-3 text-xs text-muted">No dispatched alerts persisted yet in <code>data/state/alert_history.json</code>. Automated alerts fire on weekday 06:00 HKT runs when Headline RAI breaches +1.00 / -1.50 / -2.00, any PC1–PC4 exceeds ±2.0σ (5Y), |Momentum| ≥ 1.50, or 1M cross-asset correlation ≥ 0.65.</div>`;
+      } else {
+        logWrap.innerHTML = `<div class="overflow-x-auto rounded-lg border border-hairline"><table class="quant-table"><thead><tr><th>Timestamp (HKT)</th><th>Kind</th><th>Mode</th><th>Summary</th></tr></thead><tbody>` +
+          log.slice(-15).reverse().map(a => `<tr><td class="font-mono-num">${escapeHtml(a.dispatched_at_hkt || a.report_date || "--")}</td><td>${escapeHtml(a.kind || "--")}</td><td>${escapeHtml(a.mode || "--")}</td><td class="font-sans" style="text-align:left;">${escapeHtml(a.subject || a.headline || "--")}</td></tr>`).join("") +
+          `</tbody></table></div>`;
+      }
+    }
+
+    function renderActiveTab() {
+      if (STATE.activeTab === "tab-pcs") renderTabPcs();
+      else if (STATE.activeTab === "tab-headline") renderTabHeadline();
+      else if (STATE.activeTab === "tab-components") renderTabComponents();
+      else if (STATE.activeTab === "tab-cross-asset") renderTabCrossAsset();
+      else if (STATE.activeTab === "tab-audit") renderTabAudit();
+    }
+
+    /* ============================================================
+       10. BOOTSTRAP & RESIZE HANDLING
+       ============================================================ */
+    initMarqueeTheme();
+    initHeader();
+    renderActiveTab();
+
+    window.addEventListener("marquee-theme-change", () => renderActiveTab());
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderActiveTab(), 120);
+    });
+  </script>
+</body>
+</html>
