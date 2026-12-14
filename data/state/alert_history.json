@@ -1,5 +1,19 @@
 [
   {
+    "timestamp_hkt": "2026-12-14 20:50:47 HKT",
+    "as_of_date": "2026-12-11",
+    "email_type": "weekly",
+    "severity": "INFO",
+    "mode": "smtp",
+    "status": "SENT",
+    "subject": "[GS RAI Weekly] Headline -0.51 (Cautious / Risk-Off) \u2014 2026-12-11",
+    "headline": "Global Risk Appetite sits at -0.51 (Cautious / Risk-Off)",
+    "trigger_count": 0,
+    "trigger_codes": [],
+    "fingerprint": "d5aecf6b6ade8775",
+    "preview_file": "/home/runner/work/gs-risk-appetite-indicator/gs-risk-appetite-indicator/data/processed/latest_weekly_preview.html"
+  },
+  {
     "timestamp_hkt": "2026-12-14 17:15:44 HKT",
     "as_of_date": "2026-12-11",
     "email_type": "weekly",
