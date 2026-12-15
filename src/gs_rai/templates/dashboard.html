@@ -594,6 +594,61 @@
       <!-- Calibration Summary Banner -->
       <div id="calib-kpi-row" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
 
+      <!-- Live GS Marquee Calibration Overlay -->
+      <div id="marquee-live-card" class="surface-card p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-fg">Live GS Marquee Calibration Overlay — Official vs. Public Reconstruction</h2>
+            <p id="marquee-live-subtitle" class="text-xs text-muted">Daily overlay tracking live correlation and drift across all 11 canonical GS Marquee RAI series</p>
+          </div>
+          <span id="marquee-live-badge" class="badge-tone tone-bullish font-mono-num">Live Overlay</span>
+        </div>
+
+        <div id="marquee-live-empty" class="hidden rounded-lg border border-hairline p-4 text-xs text-muted"></div>
+
+        <div id="marquee-live-body" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="marquee-live-metric" class="text-xs font-semibold text-muted">Metric</label>
+              <select id="marquee-live-metric" class="text-xs font-semibold rounded-md border border-hairline px-2.5 py-1.5" style="background-color: var(--surface); color: var(--foreground);"></select>
+              <div id="marquee-live-submode" class="pill-track text-xs"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div id="marquee-live-range" class="pill-track"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-4">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-fg"><span class="inline-block w-4 h-0.5" style="background-color: var(--pc1);"></span>Official GS Marquee</span>
+              <span class="inline-flex items-center gap-1.5 font-semibold text-fg"><span class="inline-block w-4 h-0.5" style="border-top: 2px dashed var(--pc3);"></span>Public Reconstruction</span>
+            </div>
+            <div id="marquee-live-legend-stats" class="font-mono-num text-muted"></div>
+          </div>
+
+          <div id="marquee-live-chart" class="w-full" style="min-height: 265px;"></div>
+          <div id="marquee-live-subchart" class="w-full" style="min-height: 110px;"></div>
+
+          <div class="overflow-x-auto rounded-lg border border-hairline">
+            <table class="quant-table">
+              <thead>
+                <tr>
+                  <th>Canonical GS Metric (click row to plot)</th>
+                  <th>GS Latest</th>
+                  <th>Recon Latest</th>
+                  <th>Drift (R−GS)</th>
+                  <th>1Y Corr (r)</th>
+                  <th>Full Corr (r)</th>
+                  <th>1Y MAE</th>
+                  <th>1Y Dir Match</th>
+                </tr>
+              </thead>
+              <tbody id="marquee-live-tbody" class="font-mono-num"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- Calibration #1: Marquee 5Y Benchmark -->
       <div class="surface-card p-4 sm:p-5 space-y-3">
         <div>
@@ -2104,21 +2159,274 @@
     /* ============================================================
        9. TAB 5 RENDERER — CALIBRATION & DATA AUDIT
        ============================================================ */
+    const ML_STATE = { metric: "rai_headline", range: "5Y", subMode: "drift" };
+
+    function getReconSeriesForMetric(metric) {
+      if (metric === "rai_headline") return DATA.series?.headline?.rai_headline || [];
+      if (metric === "rai_momentum") return DATA.series?.headline?.rai_momentum || [];
+      if (DATA.series?.fixed_pcs && metric in DATA.series.fixed_pcs) return DATA.series.fixed_pcs[metric] || [];
+      if (DATA.series?.subindices && metric in DATA.series.subindices) return DATA.series.subindices[metric] || [];
+      return [];
+    }
+
+    function renderMarqueeLiveOverlay() {
+      const ml = DATA.calibration?.marquee_live;
+      const emptyEl = document.getElementById("marquee-live-empty");
+      const bodyEl = document.getElementById("marquee-live-body");
+      const badgeEl = document.getElementById("marquee-live-badge");
+      const subEl = document.getElementById("marquee-live-subtitle");
+      if (!emptyEl || !bodyEl) return;
+
+      if (!ml || !ml.available) {
+        bodyEl.classList.add("hidden");
+        emptyEl.classList.remove("hidden");
+        badgeEl.textContent = "Not Configured";
+        badgeEl.className = "badge-tone tone-neutral font-mono-num";
+        emptyEl.textContent = (ml && ml.message) || "Set GS_MARQUEE_CLIENT_ID and GS_MARQUEE_CLIENT_SECRET to enable live GS Marquee calibration overlay.";
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      bodyEl.classList.remove("hidden");
+
+      const srcLabel = ml.source === "live_api" ? "Live Marquee API" : "Cached Marquee Feed";
+      subEl.textContent = `${ml.window_start} → ${ml.as_of_date} (${ml.n_days.toLocaleString()} trading days · ${srcLabel}) · Public model remains primary; Marquee series shown for live drift audit`;
+      badgeEl.className = "badge-tone tone-bullish font-mono-num";
+      badgeEl.textContent = `Headline Full r = ${fmtNum(ml.headline_corr_full, 3)} · 1Y r = ${fmtNum(ml.headline_corr_1y, 3)}`;
+
+      const metrics = ml.metrics || [];
+      if (!metrics.some(m => m.metric === ML_STATE.metric) && metrics.length) {
+        ML_STATE.metric = metrics[0].metric;
+      }
+
+      // Metric selector dropdown
+      const selEl = document.getElementById("marquee-live-metric");
+      selEl.innerHTML = metrics.map(m => `<option value="${escapeHtml(m.metric)}"${m.metric === ML_STATE.metric ? " selected" : ""}>${escapeHtml(m.label)} (${escapeHtml(m.metric)})</option>`).join("");
+      selEl.onchange = () => {
+        ML_STATE.metric = selEl.value;
+        if (ML_STATE.metric !== "rai_headline" && ML_STATE.subMode === "rcorr") ML_STATE.subMode = "drift";
+        renderMarqueeLiveOverlay();
+      };
+
+      // Submode toggle (Drift vs 252D Rolling Corr for headline)
+      const subModeEl = document.getElementById("marquee-live-submode");
+      const subModes = [
+        { k: "drift", label: "Tracking Drift (R−GS)" },
+        ...(ML_STATE.metric === "rai_headline" ? [{ k: "rcorr", label: "252D Rolling r" }] : [])
+      ];
+      subModeEl.innerHTML = subModes.map(sm => `<button type="button" class="pill-btn${ML_STATE.subMode === sm.k ? " active" : ""}" data-ml-sub="${sm.k}">${sm.label}</button>`).join("");
+      subModeEl.querySelectorAll("[data-ml-sub]").forEach(btn => {
+        btn.onclick = () => { ML_STATE.subMode = btn.dataset.mlSub; renderMarqueeLiveOverlay(); };
+      });
+
+      // Timeframe pills
+      const rangeEl = document.getElementById("marquee-live-range");
+      const ranges = ["1Y", "2Y", "5Y", "10Y", "ALL"];
+      rangeEl.innerHTML = ranges.map(r => `<button type="button" class="pill-btn${ML_STATE.range === r ? " active" : ""}" data-ml-range="${r}">${r}</button>`).join("");
+      rangeEl.querySelectorAll("[data-ml-range]").forEach(btn => {
+        btn.onclick = () => { ML_STATE.range = btn.dataset.mlRange; renderMarqueeLiveOverlay(); };
+      });
+
+      // Extract aligned slices
+      const allDates = DATA.dates || [];
+      const { start, end } = getSliceIndices(ML_STATE.range);
+      const gsFull = (ml.series && ml.series[ML_STATE.metric]) || [];
+      const rcFull = getReconSeriesForMetric(ML_STATE.metric);
+      const rcRoll = ml.headline_rolling_corr_1y || [];
+
+      const dates = allDates.slice(start, end + 1);
+      const gsArr = gsFull.slice(start, end + 1);
+      const rcArr = rcFull.slice(start, end + 1);
+      const driftArr = dates.map((_, i) => (gsArr[i] != null && rcArr[i] != null) ? (rcArr[i] - gsArr[i]) : null);
+      const rollArr = rcRoll.slice(start, end + 1);
+
+      const mRow = metrics.find(m => m.metric === ML_STATE.metric);
+      const legStats = document.getElementById("marquee-live-legend-stats");
+      if (mRow && legStats) {
+        legStats.innerHTML = `Latest GS <strong class="text-fg">${fmtNum(mRow.gs_latest, 3, true)}</strong> · Recon <strong class="text-fg">${fmtNum(mRow.recon_latest, 3, true)}</strong> · Drift <strong style="${deltaStyle(mRow.latest_diff)}">${fmtNum(mRow.latest_diff, 3, true)}</strong> · 1Y r <strong class="text-fg">${fmtNum(mRow.corr_1y, 3)}</strong>`;
+      }
+
+      // --- Main Overlay SVG Chart ---
+      const wrap = document.getElementById("marquee-live-chart");
+      const W = Math.max(540, Math.round(wrap.getBoundingClientRect().width || 860));
+      const H = 265;
+      const padL = 48, padR = 18, padT = 14, padB = 26;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const n = dates.length;
+
+      const finiteVals = [];
+      for (let i = 0; i < n; i++) {
+        if (gsArr[i] != null && Number.isFinite(gsArr[i])) finiteVals.push(gsArr[i]);
+        if (rcArr[i] != null && Number.isFinite(rcArr[i])) finiteVals.push(rcArr[i]);
+      }
+      let yMin = finiteVals.length ? Math.min(...finiteVals) : -2;
+      let yMax = finiteVals.length ? Math.max(...finiteVals) : 2;
+      const yPad = Math.max(0.15, (yMax - yMin) * 0.08);
+      yMin -= yPad; yMax += yPad;
+      const xOf = i => padL + (n > 1 ? (i / (n - 1)) * plotW : 0);
+      const yOf = v => padT + ((yMax - v) / (yMax - yMin || 1)) * plotH;
+
+      const gridColor = cssVar("--grid-line");
+      const zeroColor = cssVar("--zero-line");
+      const mutedColor = cssVar("--muted-foreground");
+      const gsCol = cssVar("--pc1");
+      const rcCol = cssVar("--pc3");
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" class="w-full h-auto select-none" style="font-size:10px;">`;
+      // Y gridlines (5 ticks)
+      for (let t = 0; t <= 4; t++) {
+        const val = yMin + (t / 4) * (yMax - yMin);
+        const y = yOf(val);
+        svg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="3,3" />`;
+        svg += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${val.toFixed(2)}</text>`;
+      }
+      if (yMin < 0 && yMax > 0) {
+        const y0 = yOf(0);
+        svg += `<line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="${zeroColor}" stroke-width="1.2" />`;
+      }
+
+      // X ticks (up to 6 evenly spaced)
+      const xTickCount = Math.min(6, Math.max(2, Math.floor(plotW / 120)));
+      for (let t = 0; t < xTickCount; t++) {
+        const idx = Math.round((t / (xTickCount - 1)) * (n - 1));
+        const x = xOf(idx);
+        const lbl = dates[idx] ? dates[idx].slice(0, 7) : "";
+        svg += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${H - padB}" stroke="${gridColor}" stroke-opacity="0.45" />`;
+        svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="${mutedColor}" class="font-mono-num">${lbl}</text>`;
+      }
+
+      const buildPath = arr => {
+        let d = "", pen = false;
+        for (let i = 0; i < n; i++) {
+          const v = arr[i];
+          if (v == null || !Number.isFinite(v)) { pen = false; continue; }
+          d += (pen ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(v).toFixed(1);
+          pen = true;
+        }
+        return d;
+      };
+
+      svg += `<path d="${buildPath(gsArr)}" fill="none" stroke="${gsCol}" stroke-width="2" />`;
+      svg += `<path d="${buildPath(rcArr)}" fill="none" stroke="${rcCol}" stroke-width="1.7" stroke-dasharray="5,3" />`;
+      svg += `<line id="ml-crosshair" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="${mutedColor}" stroke-width="1" stroke-dasharray="2,2" style="display:none;" />`;
+      svg += `<rect id="ml-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      svg += `</svg>`;
+      wrap.innerHTML = svg;
+
+      const hit = wrap.querySelector("#ml-hit");
+      const ch = wrap.querySelector("#ml-crosshair");
+      if (hit && ch && n > 1) {
+        hit.onmousemove = ev => {
+          const rect = hit.getBoundingClientRect();
+          const frac = Math.max(0, Math.min(1, (ev.clientX - rect.left) / (rect.width || 1)));
+          const idx = Math.round(frac * (n - 1));
+          const x = xOf(idx);
+          ch.setAttribute("x1", x.toFixed(1));
+          ch.setAttribute("x2", x.toFixed(1));
+          ch.style.display = "";
+          const g = gsArr[idx], r = rcArr[idx], df = driftArr[idx];
+          showTooltip(ev, `
+            <div class="font-mono-num font-bold mb-1">${dates[idx]}</div>
+            <div class="flex justify-between gap-4"><span>Official GS:</span><strong class="font-mono-num">${g != null ? fmtNum(g, 3, true) : "—"}</strong></div>
+            <div class="flex justify-between gap-4"><span>Public Recon:</span><strong class="font-mono-num">${r != null ? fmtNum(r, 3, true) : "—"}</strong></div>
+            <div class="flex justify-between gap-4"><span>Drift (R−GS):</span><strong class="font-mono-num">${df != null ? fmtNum(df, 3, true) : "—"}</strong></div>
+          `);
+        };
+        hit.onmouseleave = () => { ch.style.display = "none"; hideTooltip(); };
+      }
+
+      // --- Bottom Sub-Chart (Drift or 252D Rolling Corr) ---
+      const subWrap = document.getElementById("marquee-live-subchart");
+      const sH = 110;
+      const sPadT = 16, sPadB = 18;
+      const sPlotH = sH - sPadT - sPadB;
+      const isRcorr = ML_STATE.subMode === "rcorr" && ML_STATE.metric === "rai_headline";
+      const subData = isRcorr ? rollArr : driftArr;
+      const subFinite = subData.filter(v => v != null && Number.isFinite(v));
+      let sMin = isRcorr ? Math.min(0.75, subFinite.length ? Math.min(...subFinite) - 0.03 : 0.75) : (subFinite.length ? Math.min(-0.1, ...subFinite) : -0.5);
+      let sMax = isRcorr ? 1.0 : (subFinite.length ? Math.max(0.1, ...subFinite) : 0.5);
+      if (!isRcorr) {
+        const absM = Math.max(Math.abs(sMin), Math.abs(sMax)) * 1.1;
+        sMin = -absM; sMax = absM;
+      }
+      const syOf = v => sPadT + ((sMax - v) / (sMax - sMin || 1)) * sPlotH;
+      const subCol = isRcorr ? cssVar("--success") : cssVar("--pc2");
+      let sSvg = `<svg viewBox="0 0 ${W} ${sH}" class="w-full h-auto select-none" style="font-size:10px;">`;
+      sSvg += `<text x="${padL}" y="11" fill="${mutedColor}" font-weight="600">${isRcorr ? "252-Day Rolling Correlation (Headline GS vs. Recon)" : "Tracking Drift (Public Recon − Official GS)"}</text>`;
+      [sMin, (sMin + sMax) / 2, sMax].forEach(val => {
+        const y = syOf(val);
+        sSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridColor}" stroke-dasharray="2,3" />`;
+        sSvg += `<text x="${padL - 6}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="${mutedColor}" class="font-mono-num">${val.toFixed(2)}</text>`;
+      });
+      if (!isRcorr) {
+        const y0 = syOf(0);
+        sSvg += `<line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="${zeroColor}" stroke-width="1" />`;
+      }
+      let sPath = "", sPen = false;
+      for (let i = 0; i < n; i++) {
+        const v = subData[i];
+        if (v == null || !Number.isFinite(v)) { sPen = false; continue; }
+        sPath += (sPen ? "L" : "M") + xOf(i).toFixed(1) + "," + syOf(v).toFixed(1);
+        sPen = true;
+      }
+      sSvg += `<path d="${sPath}" fill="none" stroke="${subCol}" stroke-width="1.6" />`;
+      sSvg += `</svg>`;
+      subWrap.innerHTML = sSvg;
+
+      // --- Clickable 11-Metric Live Scorecard Table ---
+      const tbody = document.getElementById("marquee-live-tbody");
+      tbody.innerHTML = metrics.map(m => {
+        const active = m.metric === ML_STATE.metric;
+        const corrCol = m.corr_1y >= 0.90 ? "color: var(--success)" : m.corr_1y >= 0.75 ? "color: var(--warning)" : "color: var(--muted-foreground)";
+        const fCol = m.full_corr >= 0.90 ? "color: var(--success)" : m.full_corr >= 0.75 ? "color: var(--warning)" : "color: var(--muted-foreground)";
+        return `<tr data-ml-row="${escapeHtml(m.metric)}" style="cursor:pointer;${active ? "background-color: var(--sidebar);" : ""}">
+          <td class="font-sans font-semibold text-fg">${active ? "▶ " : ""}${escapeHtml(m.label)} <span class="font-mono-num text-xs text-muted">(${escapeHtml(m.metric)})</span></td>
+          <td>${fmtNum(m.gs_latest, 3, true)}</td>
+          <td>${fmtNum(m.recon_latest, 3, true)}</td>
+          <td style="${deltaStyle(m.latest_diff)}; font-weight:700;">${fmtNum(m.latest_diff, 3, true)}</td>
+          <td style="${corrCol}; font-weight:700;">${fmtNum(m.corr_1y, 4)}</td>
+          <td style="${fCol}; font-weight:700;">${fmtNum(m.full_corr, 4)}</td>
+          <td>${fmtNum(m.mae_1y, 3)}</td>
+          <td>${fmtPct(m.direction_match_1y_pct, 1)}</td>
+        </tr>`;
+      }).join("");
+      tbody.querySelectorAll("[data-ml-row]").forEach(tr => {
+        tr.onclick = () => {
+          ML_STATE.metric = tr.dataset.mlRow;
+          if (ML_STATE.metric !== "rai_headline" && ML_STATE.subMode === "rcorr") ML_STATE.subMode = "drift";
+          renderMarqueeLiveOverlay();
+        };
+      });
+    }
+
     function renderTabAudit() {
       const cal = DATA.calibration;
       const rs = cal.rai_sample;
+      const ml = cal.marquee_live;
       const emp = DATA.meta.empirical_pca_info;
 
-      document.getElementById("calib-kpi-row").innerHTML = [
-        { k: "Headline RAI vs. RAI_SAMPLE", v: "r = " + fmtNum(rs.headline_corr, 4), sub: `MAE ${fmtNum(rs.headline_mae, 4)} · 100% Dir Match`, tone: "color: var(--success)" },
-        { k: "11-Metric Ground Truth Avg", v: "r = " + fmtNum(rs.avg_corr, 4), sub: `Avg MAE ${fmtNum(rs.avg_mae, 4)} (Dec 1–10, 2021)`, tone: "color: var(--success)" },
-        { k: "Empirical PCA Variance", v: fmtPct(emp.cumulative_r2_pct, 2), sub: `PC1–PC4 (GS Paper: 64–65%)`, tone: "color: var(--foreground)" },
-        { k: "PC1 Cosine vs. Exhibit 45", v: fmtNum(emp.cosine_similarity_vs_exhibit45[0], 4), sub: `n = ${emp.n_obs.toLocaleString()} daily obs`, tone: "color: var(--success)" }
-      ].map(c => `<div class="surface-card p-3.5 space-y-1">
+      const kpiCards = (ml && ml.available)
+        ? [
+            { k: "Live Marquee Headline (Full)", v: "r = " + fmtNum(ml.headline_corr_full, 4), sub: `${ml.n_days.toLocaleString()} days (${ml.window_start.slice(0, 4)}–${ml.as_of_date.slice(0, 4)})`, tone: "color: var(--success)" },
+            { k: "Live Marquee Headline (1Y)", v: "r = " + fmtNum(ml.headline_corr_1y, 4), sub: `1Y MAE ${fmtNum(ml.headline_mae_1y, 3)} · Drift ${fmtNum(ml.headline_latest_diff, 3, true)}`, tone: "color: var(--success)" },
+            { k: "11-Metric Live Avg Corr", v: "r = " + fmtNum(ml.avg_corr_1y, 4), sub: `Full-sample avg r = ${fmtNum(ml.avg_corr_full, 4)}`, tone: "color: var(--success)" },
+            { k: "Empirical PCA Variance", v: fmtPct(emp.cumulative_r2_pct, 2), sub: `PC1 Cos ${fmtNum(emp.cosine_similarity_vs_exhibit45[0], 3)} vs Ex.45`, tone: "color: var(--foreground)" }
+          ]
+        : [
+            { k: "Headline RAI vs. RAI_SAMPLE", v: "r = " + fmtNum(rs.headline_corr, 4), sub: `MAE ${fmtNum(rs.headline_mae, 4)} · 100% Dir Match`, tone: "color: var(--success)" },
+            { k: "11-Metric Ground Truth Avg", v: "r = " + fmtNum(rs.avg_corr, 4), sub: `Avg MAE ${fmtNum(rs.avg_mae, 4)} (Dec 1–10, 2021)`, tone: "color: var(--success)" },
+            { k: "Empirical PCA Variance", v: fmtPct(emp.cumulative_r2_pct, 2), sub: `PC1–PC4 (GS Paper: 64–65%)`, tone: "color: var(--foreground)" },
+            { k: "PC1 Cosine vs. Exhibit 45", v: fmtNum(emp.cosine_similarity_vs_exhibit45[0], 4), sub: `n = ${emp.n_obs.toLocaleString()} daily obs`, tone: "color: var(--success)" }
+          ];
+
+      document.getElementById("calib-kpi-row").innerHTML = kpiCards.map(c => `<div class="surface-card p-3.5 space-y-1">
         <div class="text-xs font-semibold text-muted">${c.k}</div>
         <div class="font-mono-num text-xl font-bold" style="${c.tone}">${c.v}</div>
         <div class="font-mono-num text-xs text-muted">${c.sub}</div>
       </div>`).join("");
+
+      renderMarqueeLiveOverlay();
 
       // Marquee 5Y table
       document.getElementById("marquee-calib-tbody").innerHTML = (cal.marquee_5y?.series || []).map((row, idx) => {

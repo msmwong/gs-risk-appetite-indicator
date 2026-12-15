@@ -357,14 +357,144 @@ def compute_calibration_audit(
                     }
                 )
 
+    # D. Live GS Marquee RAI Overlay (optional, when GS_MARQUEE_CLIENT_ID / SECRET or local cache is available)
+    metric_labels: Dict[str, str] = {
+        "rai_headline": "Headline RAI (GSRAII)",
+        "rai_momentum": "RAI Momentum (GSRAIM)",
+        "rai_equities": "Equities Subindex",
+        "rai_volatility": "Volatility Subindex",
+        "rai_credit": "Credit Subindex",
+        "rai_bonds": "Bonds Subindex",
+        "rai_fx_gold": "FX & Gold Subindex",
+        "rai_global_growth_pc1": "PC1: Global Growth",
+        "rai_monetary_policy_pc2": "PC2: Monetary Policy",
+        "rai_dollar_pc3": "PC3: Dollar",
+        "rai_euro_area_risk_pc4": "PC4: Euro Area Risk",
+    }
+    marquee_live_summary: Dict[str, Any] = {
+        "available": False,
+        "source": dataset.source_meta.get("marquee_live_source", "unavailable"),
+        "message": "Set GS_MARQUEE_CLIENT_ID and GS_MARQUEE_CLIENT_SECRET to enable live GS Marquee calibration overlay.",
+    }
+    ml_df = dataset.marquee_live
+    if ml_df is not None and not ml_df.empty:
+        report_idx = model.canonical_fixed.loc[
+            model.canonical_fixed.index >= pd.Timestamp(REPORT_START_DATE)
+        ].index
+        common_live = ml_df.index.intersection(report_idx).sort_values()
+        if len(common_live) >= 20:
+            live_rows: List[Dict[str, Any]] = []
+            live_series: Dict[str, List[Optional[float]]] = {}
+            for metric in CANONICAL_METRICS:
+                if metric not in ml_df.columns or metric not in model.canonical_fixed.columns:
+                    continue
+                gs_full = pd.to_numeric(ml_df.loc[common_live, metric], errors="coerce")
+                rc_full = pd.to_numeric(model.canonical_fixed.loc[common_live, metric], errors="coerce")
+                both = pd.concat([gs_full.rename("gs"), rc_full.rename("recon")], axis=1).dropna()
+                if len(both) < 20:
+                    continue
+                diff_full = both["recon"] - both["gs"]
+                full_corr = (
+                    float(both["gs"].corr(both["recon"]))
+                    if both["gs"].std() > 0 and both["recon"].std() > 0
+                    else None
+                )
+                full_mae = float(np.mean(np.abs(diff_full)))
+                full_rmse = float(np.sqrt(np.mean(diff_full.pow(2))))
+                full_bias = float(np.mean(diff_full))
+
+                both_1y = both.iloc[-252:]
+                diff_1y = both_1y["recon"] - both_1y["gs"]
+                corr_1y = (
+                    float(both_1y["gs"].corr(both_1y["recon"]))
+                    if len(both_1y) >= 10 and both_1y["gs"].std() > 0 and both_1y["recon"].std() > 0
+                    else None
+                )
+                mae_1y = float(np.mean(np.abs(diff_1y)))
+                d_gs_1y = both_1y["gs"].diff().dropna()
+                d_rc_1y = both_1y["recon"].diff().dropna()
+                dir_1y = (
+                    float(100.0 * np.mean(np.sign(d_gs_1y) == np.sign(d_rc_1y)))
+                    if len(d_gs_1y) > 0
+                    else None
+                )
+
+                gs_latest = float(both["gs"].iloc[-1])
+                rc_latest = float(both["recon"].iloc[-1])
+                live_rows.append(
+                    {
+                        "metric": metric,
+                        "label": metric_labels.get(metric, metric),
+                        "n_days": int(len(both)),
+                        "first_date": both.index[0].strftime("%Y-%m-%d"),
+                        "last_date": both.index[-1].strftime("%Y-%m-%d"),
+                        "gs_latest": _clean_float(gs_latest, 4),
+                        "recon_latest": _clean_float(rc_latest, 4),
+                        "latest_diff": _clean_float(rc_latest - gs_latest, 4),
+                        "full_corr": _clean_float(full_corr, 4),
+                        "full_mae": _clean_float(full_mae, 4),
+                        "full_rmse": _clean_float(full_rmse, 4),
+                        "full_bias": _clean_float(full_bias, 4),
+                        "corr_1y": _clean_float(corr_1y, 4),
+                        "mae_1y": _clean_float(mae_1y, 4),
+                        "direction_match_1y_pct": _clean_float(dir_1y, 1),
+                    }
+                )
+                aligned_gs = pd.to_numeric(ml_df[metric], errors="coerce").reindex(report_idx)
+                live_series[metric] = _series_to_list(aligned_gs, 3)
+
+            if live_rows:
+                hl_live = next((r for r in live_rows if r["metric"] == "rai_headline"), None)
+                fc_valid = [r["full_corr"] for r in live_rows if r["full_corr"] is not None]
+                c1_valid = [r["corr_1y"] for r in live_rows if r["corr_1y"] is not None]
+                m1_valid = [r["mae_1y"] for r in live_rows if r["mae_1y"] is not None]
+
+                # 252D rolling correlation for headline RAI aligned to report_idx
+                rolling_hl_corr: List[Optional[float]] = []
+                if "rai_headline" in ml_df.columns and "rai_headline" in model.canonical_fixed.columns:
+                    gs_hl_a = pd.to_numeric(ml_df["rai_headline"], errors="coerce").reindex(report_idx)
+                    rc_hl_a = pd.to_numeric(model.canonical_fixed["rai_headline"], errors="coerce").reindex(report_idx)
+                    rcorr = gs_hl_a.rolling(252, min_periods=126).corr(rc_hl_a)
+                    rolling_hl_corr = _series_to_list(rcorr, 3)
+
+                marquee_live_summary = {
+                    "available": True,
+                    "source": dataset.source_meta.get("marquee_live_source", "live_api"),
+                    "as_of_date": common_live[-1].strftime("%Y-%m-%d"),
+                    "window_start": common_live[0].strftime("%Y-%m-%d"),
+                    "window_end": common_live[-1].strftime("%Y-%m-%d"),
+                    "n_days": int(len(common_live)),
+                    "n_metrics": len(live_rows),
+                    "headline_corr_full": hl_live["full_corr"] if hl_live else None,
+                    "headline_corr_1y": hl_live["corr_1y"] if hl_live else None,
+                    "headline_mae_full": hl_live["full_mae"] if hl_live else None,
+                    "headline_mae_1y": hl_live["mae_1y"] if hl_live else None,
+                    "headline_latest_gs": hl_live["gs_latest"] if hl_live else None,
+                    "headline_latest_recon": hl_live["recon_latest"] if hl_live else None,
+                    "headline_latest_diff": hl_live["latest_diff"] if hl_live else None,
+                    "avg_corr_full": _clean_float(np.mean(fc_valid), 4) if fc_valid else None,
+                    "avg_corr_1y": _clean_float(np.mean(c1_valid), 4) if c1_valid else None,
+                    "avg_mae_1y": _clean_float(np.mean(m1_valid), 4) if m1_valid else None,
+                    "metrics": live_rows,
+                    "series": live_series,
+                    "headline_rolling_corr_1y": rolling_hl_corr,
+                }
+
     hl_corr_str = f"{rai_sample_summary['headline_corr']:.2f}" if rai_sample_summary["headline_corr"] is not None else "N/A"
     hl_mae_str = f"{rai_sample_summary['headline_mae']:.2f}" if rai_sample_summary["headline_mae"] is not None else "N/A"
     pc1_std_gs = next((c["gs"]["stddev"] for c in marquee_comp if c["id"] == "rai_global_growth_pc1"), None)
     pc1_std_fx = next((c["fixed"]["stddev"] for c in marquee_comp if c["id"] == "rai_global_growth_pc1"), None)
+    live_note = ""
+    if marquee_live_summary.get("available"):
+        live_note = (
+            f" Live Marquee overlay ({marquee_live_summary['window_start']}..{marquee_live_summary['as_of_date']}): "
+            f"Headline full r={marquee_live_summary['headline_corr_full']}, 1Y r={marquee_live_summary['headline_corr_1y']}, "
+            f"latest drift={marquee_live_summary['headline_latest_diff']:+.3f}."
+        )
     note = (
         f"Reconstructed from 100% free public daily feeds (27 GS Paper No. 33 components, strict zero-look-ahead 252D z-scores). "
         f"Vs RAI_SAMPLE.xls (Dec 2021): Headline r={hl_corr_str}, MAE={hl_mae_str}; "
-        f"vs Marquee 5Y PC1 StdDev: {pc1_std_fx} vs GS {pc1_std_gs}."
+        f"vs Marquee 5Y PC1 StdDev: {pc1_std_fx} vs GS {pc1_std_gs}.{live_note}"
     )
 
     return {
@@ -373,6 +503,7 @@ def compute_calibration_audit(
             "window": marquee_window,
             "series": marquee_comp,
         },
+        "marquee_live": marquee_live_summary,
         "fred_oas_validation": oas_val,
         "calibration_note": note,
     }

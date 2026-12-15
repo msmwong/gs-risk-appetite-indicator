@@ -54,6 +54,9 @@ jobs:
           pip install --no-build-isolation --no-deps -e .
 
       - name: Refresh public RAI datasets and build dashboard
+        env:
+          GS_MARQUEE_CLIENT_ID: ${{ secrets.GS_MARQUEE_CLIENT_ID }}
+          GS_MARQUEE_CLIENT_SECRET: ${{ secrets.GS_MARQUEE_CLIENT_SECRET }}
         run: |
           gs-rai -v run --refresh
           gs-rai audit

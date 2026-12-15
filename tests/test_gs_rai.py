@@ -111,6 +111,8 @@ def test_exhibit45_component_counts_and_unit_norms() -> None:
 def test_gs_quant_adapter_returns_none_without_credentials(monkeypatch) -> None:
     monkeypatch.delenv("GS_CLIENT_ID", raising=False)
     monkeypatch.delenv("GS_CLIENT_SECRET", raising=False)
+    monkeypatch.delenv("GS_MARQUEE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GS_MARQUEE_CLIENT_SECRET", raising=False)
     assert load_gs_quant_rai() is None
 
 
@@ -342,3 +344,30 @@ def test_alert_deduplication_and_email_rendering(cached_payload: Dict[str, Any],
     )
     assert rec_dry["status"] == "DRY_RUN_SAVED"
     assert (tmp_path / "weekly_preview.html").exists()
+
+
+# ---------------------------------------------------------------------------
+# 6. GS Marquee Live Calibration Overlay
+# ---------------------------------------------------------------------------
+def test_marquee_rai_parser_and_live_overlay_schema(cached_payload: Dict[str, Any]) -> None:
+    from gs_rai.data_loader import parse_marquee_rai_rows
+
+    sample_rows = [
+        {"date": "1991-01-01", "metricName": "rai_bonds", "metricValue": -0.8363},
+        {"date": "1991-01-01", "metricName": "rai_credit", "metricValue": -2146826246.0},
+        {"date": "1991-01-02", "metricName": "rai_bonds", "metricValue": -0.8100},
+        {"date": "1991-01-02", "metricName": "rai_credit", "metricValue": -0.4500},
+    ]
+    piv = parse_marquee_rai_rows(sample_rows)
+    assert list(piv.index.strftime("%Y-%m-%d")) == ["1991-01-01", "1991-01-02"]
+    assert np.isnan(piv.loc[pd.Timestamp("1991-01-01"), "rai_credit"])
+    assert abs(piv.loc[pd.Timestamp("1991-01-02"), "rai_credit"] - (-0.45)) < 1e-9
+
+    ml = cached_payload["calibration"]["marquee_live"]
+    assert isinstance(ml, dict)
+    assert "available" in ml
+    if ml["available"]:
+        assert ml["n_metrics"] == 11
+        assert ml["headline_corr_full"] is not None and ml["headline_corr_full"] > 0.90
+        assert len(ml["series"]["rai_headline"]) == len(cached_payload["dates"])
+

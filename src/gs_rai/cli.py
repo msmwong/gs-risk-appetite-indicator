@@ -154,6 +154,30 @@ def cmd_audit(_args: argparse.Namespace) -> int:
         print(f"   Sample: {emp_info.get('sample_start')}..{emp_info.get('sample_end')} (n={emp_info.get('n_obs')})")
         print(f"   Empirical R2% (PC1-4): {emp_info.get('r2_pct')} (cum={emp_info.get('cumulative_r2_pct')}%)")
         print(f"   Cosine Sim vs Ex.45  : {emp_info.get('cosine_similarity_vs_exhibit45')}")
+
+    ml = cal.get("marquee_live", {})
+    if ml.get("available"):
+        print(
+            f"\n5. Live GS Marquee RAI Overlay ({ml['window_start']} to {ml['as_of_date']}, "
+            f"n={ml['n_days']}, source={ml['source']}):"
+        )
+        print(
+            f"   Headline Full r={ml['headline_corr_full']} | 1Y r={ml['headline_corr_1y']} | "
+            f"1Y MAE={ml['headline_mae_1y']} | Latest GS={ml['headline_latest_gs']:+.4f} "
+            f"vs Recon={ml['headline_latest_recon']:+.4f} (Drift={ml['headline_latest_diff']:+.4f})"
+        )
+        print(
+            f"   {'Metric':26s} {'GS Now':>8s} {'Recon':>8s} {'Drift':>8s} "
+            f"{'1Y r':>7s} {'Full r':>7s} {'1Y MAE':>7s} {'Dir1Y%':>7s}"
+        )
+        for row in ml.get("metrics", []):
+            c1 = f"{row['corr_1y']:7.4f}" if row["corr_1y"] is not None else "    N/A"
+            cf = f"{row['full_corr']:7.4f}" if row["full_corr"] is not None else "    N/A"
+            d1 = f"{row['direction_match_1y_pct']:6.1f}%" if row["direction_match_1y_pct"] is not None else "    N/A"
+            print(
+                f"   {row['metric']:26s} {row['gs_latest']:+8.4f} {row['recon_latest']:+8.4f} "
+                f"{row['latest_diff']:+8.4f} {c1} {cf} {row['mae_1y']:7.4f} {d1}"
+            )
     return 0
 
 

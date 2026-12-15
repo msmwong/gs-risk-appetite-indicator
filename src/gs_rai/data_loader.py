@@ -41,6 +41,9 @@ from gs_rai.config import (
     FRED_CSV_URL,
     FRED_DAILY_SERIES,
     FRED_MONTHLY_SERIES,
+    MARQUEE_AUTH_URL,
+    MARQUEE_LIVE_CACHE_PATH,
+    MARQUEE_RAI_QUERY_URL,
     MAX_FFILL_DAYS,
     MONTHLY_PUBLICATION_LAG_DAYS,
     RAW_DIR,
@@ -64,6 +67,7 @@ class RAIDataset:
     fred_validation_oas: pd.DataFrame     # Optional FRED ICE BofA OAS (rolling 3Y) for credit validation
     component_meta: Dict[str, Dict[str, Any]]
     source_meta: Dict[str, Any]
+    marquee_live: Optional[pd.DataFrame] = None  # Optional live GS Marquee official 11-metric overlay
 
 
 def _safe_filename(symbol: str) -> str:
@@ -368,31 +372,123 @@ def fetch_yahoo_prices(
     return adj_df, close_df
 
 
-def load_gs_quant_rai(start_date: str = DATA_FETCH_START) -> Optional[pd.DataFrame]:
-    """Optional Goldman Sachs Marquee `gs_quant` adapter hook.
+def parse_marquee_rai_rows(rows: List[Dict[str, Any]]) -> pd.DataFrame:
+    """Pivot GS Marquee RAI query rows into a clean date-indexed DataFrame, masking Excel #N/A sentinels."""
+    if not rows:
+        return pd.DataFrame()
+    df = pd.DataFrame(rows)
+    if not {"date", "metricName", "metricValue"}.issubset(df.columns):
+        return pd.DataFrame()
+    vals = pd.to_numeric(df["metricValue"], errors="coerce")
+    # GS Marquee stores early Excel #N/A values (e.g. rai_credit before 1992-02-21) as -2146826246.0
+    vals = vals.where(vals.abs() <= 1e6, np.nan)
+    df = df.assign(metricValue=vals)
+    piv = df.pivot_table(index="date", columns="metricName", values="metricValue", aggfunc="last")
+    piv.index = pd.to_datetime(piv.index, errors="coerce").normalize()
+    piv = piv[~piv.index.isna()]
+    return piv.sort_index()
 
-    Returns canonical 11-column DataFrame if GS_CLIENT_ID and GS_CLIENT_SECRET are set and `gs_quant`
-    is installed; otherwise gracefully returns None so the pipeline uses 100% free public daily data.
+
+def fetch_marquee_rai_live(
+    start_date: str = DATA_FETCH_START,
+    cache_path: Path = MARQUEE_LIVE_CACHE_PATH,
+    refresh: bool = False,
+    allow_cache: bool = True,
+) -> tuple[Optional[pd.DataFrame], str]:
+    """Fetch official GS Marquee RAI 11-metric series via direct OAuth2 REST API with CSV cache.
+
+    Reads GS_MARQUEE_CLIENT_ID / GS_MARQUEE_CLIENT_SECRET (falling back to GS_CLIENT_ID / GS_CLIENT_SECRET).
+    Gracefully falls back to local cache (when allow_cache=True) or (None, 'unavailable') when credentials are absent or API fails.
     """
-    client_id = (os.environ.get("GS_CLIENT_ID") or "").strip()
-    client_secret = (os.environ.get("GS_CLIENT_SECRET") or "").strip()
-    if not (client_id and client_secret):
-        return None
-    try:
-        from gs_quant.data import Dataset
-        from gs_quant.session import GsSession
+    if allow_cache and cache_path.exists() and not refresh:
+        try:
+            cached = pd.read_csv(cache_path, index_col=0, parse_dates=True)
+            cached.index = pd.DatetimeIndex(cached.index).normalize()
+            if not cached.empty:
+                return cached.sort_index(), "cache"
+        except Exception as exc:
+            LOGGER.warning("Failed reading cached Marquee RAI CSV %s: %s", cache_path, exc)
 
-        GsSession.use(client_id=client_id, client_secret=client_secret, scopes=("read_product_data",))
-        ds = Dataset("RAI")
-        df = ds.get_data(start=pd.Timestamp(start_date).date(), geographyId="GLagg")
-        if df is None or df.empty:
-            return None
-        piv = df.pivot_table(index="date", columns="metricName", values="metricValue")
-        piv.index = pd.to_datetime(piv.index).normalize()
-        return piv.sort_index()
-    except Exception as exc:
-        LOGGER.warning("gs_quant RAI adapter unavailable (%s); falling back to public reconstruction.", exc)
-        return None
+    client_id = (
+        os.environ.get("GS_MARQUEE_CLIENT_ID") or os.environ.get("GS_CLIENT_ID") or ""
+    ).strip()
+    client_secret = (
+        os.environ.get("GS_MARQUEE_CLIENT_SECRET") or os.environ.get("GS_CLIENT_SECRET") or ""
+    ).strip()
+
+    if client_id and client_secret:
+        try:
+            auth_resp = requests.post(
+                MARQUEE_AUTH_URL,
+                data={
+                    "grant_type": "client_credentials",
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "scope": "read_product_data",
+                },
+                timeout=30,
+            )
+            if auth_resp.status_code != 200:
+                raise RuntimeError(f"Marquee OAuth2 HTTP {auth_resp.status_code}")
+            token = auth_resp.json().get("access_token", "")
+            if not token:
+                raise RuntimeError("Marquee OAuth2 response missing access_token")
+
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            }
+            start_ts = pd.Timestamp(start_date)
+            end_ts = pd.Timestamp.today().normalize() + pd.Timedelta(days=2)
+            all_rows: List[Dict[str, Any]] = []
+            for y0 in range(start_ts.year, end_ts.year + 1, 5):
+                c_start = max(start_ts, pd.Timestamp(f"{y0}-01-01")).strftime("%Y-%m-%d")
+                c_end = min(end_ts, pd.Timestamp(f"{min(y0 + 4, end_ts.year)}-12-31")).strftime("%Y-%m-%d")
+                q_resp = requests.post(
+                    MARQUEE_RAI_QUERY_URL,
+                    headers=headers,
+                    json={
+                        "where": {"geographyId": ["GLagg"]},
+                        "startDate": c_start,
+                        "endDate": c_end,
+                    },
+                    timeout=60,
+                )
+                if q_resp.status_code != 200:
+                    raise RuntimeError(f"Marquee RAI query HTTP {q_resp.status_code} ({c_start}..{c_end})")
+                all_rows.extend(q_resp.json().get("data", []))
+
+            piv = parse_marquee_rai_rows(all_rows)
+            if not piv.empty:
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                piv.to_csv(cache_path)
+                LOGGER.info(
+                    "Fetched live GS Marquee RAI overlay (%d business days, %s..%s).",
+                    len(piv),
+                    piv.index[0].strftime("%Y-%m-%d"),
+                    piv.index[-1].strftime("%Y-%m-%d"),
+                )
+                return piv, "live_api"
+        except Exception as exc:
+            LOGGER.warning("GS Marquee live RAI fetch failed (%s); falling back to cache if available.", exc)
+
+    if allow_cache and cache_path.exists():
+        try:
+            cached = pd.read_csv(cache_path, index_col=0, parse_dates=True)
+            cached.index = pd.DatetimeIndex(cached.index).normalize()
+            if not cached.empty:
+                return cached.sort_index(), "cache"
+        except Exception as exc:
+            LOGGER.warning("Failed reading cached Marquee RAI CSV %s: %s", cache_path, exc)
+
+    return None, "unavailable"
+
+
+def load_gs_quant_rai(start_date: str = DATA_FETCH_START, refresh: bool = True) -> Optional[pd.DataFrame]:
+    """Optional Goldman Sachs Marquee RAI adapter returning the canonical 11-column DataFrame or None."""
+    df, _ = fetch_marquee_rai_live(start_date=start_date, refresh=refresh, allow_cache=False)
+    return df
 
 
 def _align_causal(series: pd.Series, calendar: pd.DatetimeIndex, max_ffill: int = MAX_FFILL_DAYS) -> pd.Series:
@@ -770,6 +866,12 @@ def load_all_rai_data(
             "missing_days": missing_days,
         }
 
+    marquee_live_df, marquee_live_source = fetch_marquee_rai_live(
+        start_date=DATA_FETCH_START,
+        cache_path=raw_dir / "marquee_rai_live.csv",
+        refresh=refresh,
+    )
+
     source_meta = {
         "as_of_date": calendar[-1].strftime("%Y-%m-%d") if len(calendar) else None,
         "calendar_start": calendar[0].strftime("%Y-%m-%d") if len(calendar) else None,
@@ -783,6 +885,12 @@ def load_all_rai_data(
         "exact_count": sum(1 for c in COMPONENT_SPECS if c.proxy_type == "Exact"),
         "etf_proxy_count": sum(1 for c in COMPONENT_SPECS if c.proxy_type == "ETF Proxy"),
         "constructed_proxy_count": sum(1 for c in COMPONENT_SPECS if c.proxy_type == "Constructed Proxy"),
+        "marquee_live_source": marquee_live_source,
+        "marquee_live_as_of": (
+            marquee_live_df.index[-1].strftime("%Y-%m-%d")
+            if marquee_live_df is not None and not marquee_live_df.empty
+            else None
+        ),
     }
 
     return RAIDataset(
@@ -792,4 +900,5 @@ def load_all_rai_data(
         fred_validation_oas=fred_validation_oas,
         component_meta=component_meta,
         source_meta=source_meta,
+        marquee_live=marquee_live_df,
     )

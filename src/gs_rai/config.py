@@ -25,6 +25,9 @@ TEMPLATES_DIR = PACKAGE_DIR / "templates"
 
 RAI_SAMPLE_XLS_PATH = REFERENCE_DIR / "RAI_SAMPLE.xls"
 MARQUEE_5Y_BENCHMARK_PATH = REFERENCE_DIR / "marquee_5y_benchmark.json"
+MARQUEE_LIVE_CACHE_PATH = RAW_DIR / "marquee_rai_live.csv"
+MARQUEE_AUTH_URL = "https://idfs.gs.com/as/token.oauth2"
+MARQUEE_RAI_QUERY_URL = "https://api.gs.com/v1/data/RAI/query"
 
 DASHBOARD_PAYLOAD_PATH = PROCESSED_DIR / "dashboard_payload.json"
 DAILY_CSV_PATH = PROCESSED_DIR / "gs_rai_daily.csv"
