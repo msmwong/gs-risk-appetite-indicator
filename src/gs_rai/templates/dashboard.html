@@ -202,6 +202,30 @@
     .sort-header { cursor: pointer; }
     .sort-header:hover { color: var(--foreground); }
     svg text { font-size: 12px; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background-color: rgba(11, 17, 28, 0.58);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-dialog {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background-color: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.28);
+    }
+    @keyframes spin360 { to { transform: rotate(360deg); } }
+    .spin-icon { display: inline-block; animation: spin360 1s linear infinite; }
   </style>
 </head>
 <body>
@@ -224,6 +248,10 @@
           <span id="hdr-asof" class="font-mono-num text-xs font-semibold px-2.5 py-1 rounded surface-subtle text-muted">As of --</span>
           <span id="hdr-rai-badge" class="badge-tone tone-neutral font-mono-num">RAI --</span>
           <span id="hdr-regime-pill" class="text-xs font-semibold px-2.5 py-1 rounded surface-subtle text-fg hidden md:inline-flex">Regime --</span>
+          <button id="refresh-open-btn" type="button" class="ctrl-btn" onclick="openRefreshModal()" title="Trigger on-demand data refresh or pull latest published data">
+            <span id="refresh-btn-icon" aria-hidden="true">↻</span>
+            <span>Refresh Data</span>
+          </button>
           <button id="theme-toggle-btn" type="button" class="ctrl-btn" onclick="toggleMarqueeTheme()" title="Switch Light / Dark theme">
             <span id="theme-toggle-icon" aria-hidden="true">☀</span>
             <span id="theme-toggle-label">Dark</span>
@@ -683,6 +711,86 @@
     <span id="footer-meta" class="font-mono-num">Independent public-data reconstruction · Not investment advice</span>
   </footer>
 
+  <!-- On-Demand Update Modal -->
+  <div id="refresh-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="refresh-modal-title" onclick="if (event.target === this) closeRefreshModal();">
+    <div class="modal-dialog p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-hairline">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-muted">On-Demand Pipeline Control</div>
+          <h2 id="refresh-modal-title" class="text-base font-bold text-fg mt-0.5">Update GS Risk Appetite Indicator</h2>
+          <p id="refresh-current-meta" class="font-mono-num text-xs text-muted mt-0.5">Current data: --</p>
+        </div>
+        <button type="button" class="ctrl-btn" onclick="closeRefreshModal()" aria-label="Close refresh dialog">✕</button>
+      </div>
+
+      <!-- Status Banner -->
+      <div id="refresh-status-box" class="hidden rounded-lg p-3 text-xs space-y-1 border border-hairline" style="background-color: var(--sidebar);">
+        <div class="flex items-center justify-between gap-2">
+          <strong id="refresh-status-title" class="text-fg">Status</strong>
+          <a id="refresh-run-link" href="#" target="_blank" rel="noopener noreferrer" class="hidden underline font-mono-num" style="color: var(--link);">View Run ↗</a>
+        </div>
+        <div id="refresh-status-msg" class="text-muted"></div>
+      </div>
+
+      <!-- Local Server Card (auto-shown only when served via `gs-rai serve`) -->
+      <div id="local-refresh-card" class="hidden rounded-lg p-3.5 space-y-2.5 border" style="border-color: var(--success); background-color: color-mix(in srgb, var(--success) 8%, transparent);">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-fg">● Local Server Connected (<code>gs-rai serve</code>)</span>
+          <span class="badge-tone tone-bullish">Live API Ready</span>
+        </div>
+        <p class="text-xs text-muted">Fetch all 27 public feeds right now on this machine, recompute RAI &amp; PC1–PC4, and update every chart in place.</p>
+        <button id="btn-local-refresh" type="button" class="ctrl-btn active w-full justify-center" onclick="triggerLocalRefresh()">
+          <span>↻ Run Local Live Refresh Now</span>
+        </button>
+      </div>
+
+      <!-- Option 1: One-Click Cloud Refresh (GitHub Actions) -->
+      <div class="surface-subtle rounded-lg p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-fg">1. Trigger Live Cloud Refresh (GitHub Actions)</div>
+          <span class="font-mono-num text-xs text-muted">~50s end-to-end</span>
+        </div>
+        <p class="text-xs text-muted">Dispatches GitHub Actions to fetch live FRED, Bundesbank, ECB, CBOE, STOXX &amp; Yahoo Finance feeds, rebuild GitHub Pages, and hot-reload this dashboard automatically.</p>
+        <div class="space-y-2">
+          <label for="gh-pat-input" class="block text-xs font-semibold text-fg">Fine-Grained GitHub Token <span class="font-normal text-muted">(stored only in this browser)</span></label>
+          <div class="flex items-center gap-2">
+            <input id="gh-pat-input" type="password" autocomplete="off" placeholder="github_pat_... (Actions: Read &amp; Write on gs-risk-appetite-indicator)" class="flex-1 px-2.5 py-1.5 text-xs rounded border border-ctrl font-mono-num" style="background-color: var(--card); color: var(--foreground);" />
+            <button type="button" class="ctrl-btn" onclick="saveGhToken()" title="Save token in browser localStorage">Save</button>
+            <button type="button" class="ctrl-btn" onclick="clearGhToken()" title="Remove stored token">Clear</button>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <label class="inline-flex items-center gap-1.5 text-xs text-fg cursor-pointer">
+              <input id="gh-send-alert-cb" type="checkbox" checked />
+              <span>Check &amp; send alert email if triggered</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-xs text-fg cursor-pointer">
+              <input id="gh-send-weekly-cb" type="checkbox" />
+              <span>Send weekly briefing email instead</span>
+            </label>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button id="btn-cloud-refresh" type="button" class="ctrl-btn active flex-1 justify-center" onclick="triggerCloudRefresh()">
+            <span>↻ Trigger Live Cloud Refresh Now</span>
+          </button>
+          <a href="https://github.com/msmwong/gs-risk-appetite-indicator/actions/workflows/daily_rai.yml" target="_blank" rel="noopener noreferrer" class="ctrl-btn" title="Open GitHub Actions UI without a token">Actions UI ↗</a>
+        </div>
+      </div>
+
+      <!-- Option 2: Zero-Token Pull Latest Published Data -->
+      <div class="surface-subtle rounded-lg p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-fg">2. Pull Latest Published Data (No Token Needed)</div>
+          <span class="badge-tone tone-neutral">Instant</span>
+        </div>
+        <p class="text-xs text-muted">Fetches the latest published <code>dashboard_payload.json</code> from GitHub Pages (works even from an emailed offline HTML copy) and updates all tabs in place.</p>
+        <button id="btn-pull-latest" type="button" class="ctrl-btn w-full justify-center" onclick="pullLatestPublishedData()">
+          <span>⬇ Pull Latest Published Data Now</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* ============================================================
        1. KIVA THEME BOOTSTRAP (Antigravity Host + Standalone Paper/Obsidian)
@@ -846,7 +954,7 @@
     /* ============================================================
        2. EMBEDDED PAYLOAD & GLOBAL STATE
        ============================================================ */
-    const DATA = __GS_RAI_DASHBOARD_DATA_JSON__;
+    let DATA = __GS_RAI_DASHBOARD_DATA_JSON__;
 
     const RANGES = ["1M", "3M", "6M", "YTD", "1Y", "2Y", "5Y", "10Y", "ALL"];
     const PC_SPECS = [
@@ -2118,6 +2226,273 @@
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => renderActiveTab(), 120);
     });
+
+    /* ============================================================
+       11. ON-DEMAND REFRESH CONTROLLER (Local / Cloud / Pull Latest)
+       ============================================================ */
+    const GH_OWNER = "msmwong";
+    const GH_REPO = "gs-risk-appetite-indicator";
+    const GH_PAT_KEY = "gs_rai_gh_pat";
+    const PUBLISHED_PAYLOAD_URLS = [
+      "./dashboard_payload.json",
+      `https://${GH_OWNER}.github.io/${GH_REPO}/dashboard_payload.json`,
+      `https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/dist/dashboard_payload.json`
+    ];
+    let REFRESH_BUSY = false;
+
+    function updateRefreshModalMeta() {
+      const el = document.getElementById("refresh-current-meta");
+      if (el && DATA && DATA.meta && DATA.latest) {
+        el.textContent = `Current data: As of ${fmtDateShort(DATA.latest.as_of_date)} · Built ${DATA.meta.generated_at_hkt || DATA.meta.generated_at_utc || "--"}`;
+      }
+    }
+
+    function setRefreshStatus(title, msg, tone = "neutral", runUrl = null) {
+      const box = document.getElementById("refresh-status-box");
+      const titleEl = document.getElementById("refresh-status-title");
+      const msgEl = document.getElementById("refresh-status-msg");
+      const linkEl = document.getElementById("refresh-run-link");
+      box.classList.remove("hidden");
+      titleEl.textContent = title;
+      msgEl.textContent = msg;
+      const borderCol = tone === "success" ? cssVar("--success") : tone === "error" ? cssVar("--error") : tone === "warning" ? cssVar("--warning") : cssVar("--border");
+      box.style.borderColor = borderCol;
+      if (runUrl) {
+        linkEl.href = runUrl;
+        linkEl.classList.remove("hidden");
+      } else {
+        linkEl.classList.add("hidden");
+      }
+    }
+
+    function setRefreshBusy(busy) {
+      REFRESH_BUSY = busy;
+      const icon = document.getElementById("refresh-btn-icon");
+      if (icon) icon.classList.toggle("spin-icon", busy);
+      ["btn-local-refresh", "btn-cloud-refresh", "btn-pull-latest"].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = busy;
+      });
+    }
+
+    function applyFreshPayload(newPayload, sourceLabel) {
+      if (!newPayload || !Array.isArray(newPayload.dates) || !newPayload.latest || !newPayload.series) {
+        throw new Error("Received invalid GS RAI payload structure.");
+      }
+      const prevAsOf = DATA.latest?.as_of_date;
+      const prevGen = DATA.meta?.generated_at_hkt;
+      DATA = newPayload;
+      initHeader();
+      renderActiveTab();
+      updateRefreshModalMeta();
+      const nextAsOf = DATA.latest?.as_of_date;
+      const nextGen = DATA.meta?.generated_at_hkt;
+      const changed = (nextAsOf !== prevAsOf) || (nextGen !== prevGen);
+      setRefreshStatus(
+        changed ? "Dashboard Updated Live ✓" : "Already Up to Date ✓",
+        `${sourceLabel} · As of ${fmtDateShort(nextAsOf)} (${nextGen || "latest"}). All 5 tabs re-rendered in place.`,
+        "success"
+      );
+    }
+
+    async function probeLocalServer() {
+      const card = document.getElementById("local-refresh-card");
+      if (!card) return;
+      if (window.location.protocol === "file:") {
+        card.classList.add("hidden");
+        return;
+      }
+      try {
+        const resp = await fetch("/api/health", { cache: "no-store" });
+        if (resp.ok) {
+          const info = await resp.json();
+          if (info && info.ok && info.mode === "local") {
+            card.classList.remove("hidden");
+            return;
+          }
+        }
+      } catch (_) {}
+      card.classList.add("hidden");
+    }
+
+    function openRefreshModal() {
+      updateRefreshModalMeta();
+      const input = document.getElementById("gh-pat-input");
+      try {
+        const saved = localStorage.getItem(GH_PAT_KEY);
+        if (saved && input && !input.value) input.value = saved;
+      } catch (_) {}
+      document.getElementById("refresh-modal").classList.add("open");
+      probeLocalServer();
+    }
+
+    function closeRefreshModal() {
+      document.getElementById("refresh-modal").classList.remove("open");
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape" && document.getElementById("refresh-modal")?.classList.contains("open")) {
+        closeRefreshModal();
+      }
+    });
+
+    function saveGhToken() {
+      const val = (document.getElementById("gh-pat-input")?.value || "").trim();
+      if (!val) {
+        setRefreshStatus("Token Empty", "Paste a fine-grained GitHub PAT with Actions: Read and write permission first.", "warning");
+        return;
+      }
+      try {
+        localStorage.setItem(GH_PAT_KEY, val);
+        setRefreshStatus("Token Saved Locally", "Stored in this browser's localStorage only (never leaves your device except to api.github.com).", "success");
+      } catch (err) {
+        setRefreshStatus("Storage Unavailable", "Browser blocked localStorage; token will still work for this session.", "warning");
+      }
+    }
+
+    function clearGhToken() {
+      const input = document.getElementById("gh-pat-input");
+      if (input) input.value = "";
+      try { localStorage.removeItem(GH_PAT_KEY); } catch (_) {}
+      setRefreshStatus("Token Cleared", "Removed GitHub token from browser storage.", "neutral");
+    }
+
+    async function fetchPublishedPayload(preferRaw = false) {
+      const ts = Date.now();
+      const urls = preferRaw
+        ? [PUBLISHED_PAYLOAD_URLS[2], PUBLISHED_PAYLOAD_URLS[1], PUBLISHED_PAYLOAD_URLS[0]]
+        : (window.location.protocol === "file:" ? [PUBLISHED_PAYLOAD_URLS[1], PUBLISHED_PAYLOAD_URLS[2]] : PUBLISHED_PAYLOAD_URLS);
+      let lastErr = null;
+      for (const base of urls) {
+        try {
+          const resp = await fetch(`${base}?t=${ts}`, { cache: "no-store" });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status} from ${base}`);
+          const json = await resp.json();
+          if (json && Array.isArray(json.dates) && json.latest) return { json, url: base };
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Unable to fetch published dashboard_payload.json.");
+    }
+
+    async function pullLatestPublishedData() {
+      if (REFRESH_BUSY) return;
+      setRefreshBusy(true);
+      setRefreshStatus("Pulling Latest Published Data…", "Fetching fresh dashboard_payload.json from GitHub Pages…", "neutral");
+      try {
+        const { json } = await fetchPublishedPayload(false);
+        applyFreshPayload(json, "Pulled published dataset");
+      } catch (err) {
+        setRefreshStatus("Pull Failed", String(err.message || err), "error");
+      } finally {
+        setRefreshBusy(false);
+      }
+    }
+
+    async function triggerLocalRefresh() {
+      if (REFRESH_BUSY) return;
+      setRefreshBusy(true);
+      setRefreshStatus("Running Local Pipeline…", "Fetching all 27 live public data sources via gs-rai serve (~25–45s)…", "neutral");
+      try {
+        const resp = await fetch("/api/refresh", { method: "POST" });
+        const body = await resp.json();
+        if (!resp.ok || !body.ok) throw new Error(body.error || `HTTP ${resp.status}`);
+        applyFreshPayload(body.payload, "Local live refresh complete");
+      } catch (err) {
+        setRefreshStatus("Local Refresh Failed", String(err.message || err), "error");
+      } finally {
+        setRefreshBusy(false);
+      }
+    }
+
+    async function triggerCloudRefresh() {
+      if (REFRESH_BUSY) return;
+      const input = document.getElementById("gh-pat-input");
+      let token = (input?.value || "").trim();
+      if (!token) {
+        try { token = (localStorage.getItem(GH_PAT_KEY) || "").trim(); } catch (_) {}
+      }
+      if (!token) {
+        setRefreshStatus(
+          "GitHub Token Required for One-Click Cloud Trigger",
+          "Paste a fine-grained PAT with Actions (Read & Write) on msmwong/gs-risk-appetite-indicator — or click 'Actions UI ↗' to run directly on GitHub, or 'Pull Latest Published Data' below.",
+          "warning"
+        );
+        return;
+      }
+      try { localStorage.setItem(GH_PAT_KEY, token); } catch (_) {}
+
+      const sendWeekly = Boolean(document.getElementById("gh-send-weekly-cb")?.checked);
+      const sendAlert = Boolean(document.getElementById("gh-send-alert-cb")?.checked);
+      const workflowFile = sendWeekly ? "weekly_briefing.yml" : "daily_rai.yml";
+      const inputs = sendWeekly
+        ? { mode: "auto", force: "true" }
+        : { mode: sendAlert ? "auto" : "dry-run", force: "false" };
+
+      const headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": `Bearer ${token}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Content-Type": "application/json"
+      };
+
+      setRefreshBusy(true);
+      const dispatchedAt = Date.now();
+      setRefreshStatus("Dispatching GitHub Actions…", `Triggering ${workflowFile} on main…`, "neutral");
+
+      try {
+        const disp = await fetch(
+          `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/actions/workflows/${workflowFile}/dispatches`,
+          { method: "POST", headers, body: JSON.stringify({ ref: "main", inputs }) }
+        );
+        if (disp.status !== 204) {
+          const txt = await disp.text();
+          throw new Error(`GitHub dispatch returned HTTP ${disp.status}: ${txt.slice(0, 160)}`);
+        }
+
+        setRefreshStatus("Workflow Queued…", "Waiting for GitHub Actions runner to start (polling every 4s)…", "neutral");
+        let runObj = null;
+        for (let attempt = 0; attempt < 45; attempt++) {
+          await new Promise(r => setTimeout(r, 4000));
+          const listResp = await fetch(
+            `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/actions/workflows/${workflowFile}/runs?branch=main&event=workflow_dispatch&per_page=5`,
+            { headers, cache: "no-store" }
+          );
+          if (!listResp.ok) continue;
+          const listData = await listResp.json();
+          const runs = listData.workflow_runs || [];
+          const matched = runs.find(r => new Date(r.created_at).getTime() >= dispatchedAt - 15000);
+          if (matched) {
+            runObj = matched;
+            if (matched.status === "completed") break;
+            setRefreshStatus(
+              `Cloud Refresh: ${matched.status.replace("_", " ")}…`,
+              `Run #${matched.run_number} is running live public data ingestion & dashboard rebuild…`,
+              "neutral",
+              matched.html_url
+            );
+          }
+        }
+
+        if (!runObj) {
+          setRefreshStatus("Dispatched — Check Actions UI", "Workflow was triggered but run status timed out; pull latest data in ~1 minute.", "warning");
+          return;
+        }
+        if (runObj.conclusion !== "success") {
+          setRefreshStatus("Workflow Finished With Issues", `Run #${runObj.run_number} concluded with '${runObj.conclusion}'. Check run logs.`, "error", runObj.html_url);
+          return;
+        }
+
+        setRefreshStatus("Hot-Reloading Fresh Data…", `Run #${runObj.run_number} succeeded! Fetching updated payload…`, "neutral", runObj.html_url);
+        const { json } = await fetchPublishedPayload(true);
+        applyFreshPayload(json, `Cloud refresh Run #${runObj.run_number} succeeded`);
+      } catch (err) {
+        setRefreshStatus("Cloud Refresh Error", String(err.message || err), "error");
+      } finally {
+        setRefreshBusy(false);
+      }
+    }
   </script>
 </body>
 </html>

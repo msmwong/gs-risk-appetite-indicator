@@ -70,11 +70,16 @@ def build_dashboard(
     if DATA_PLACEHOLDER not in template_html:
         raise ValueError(f"Template {tpl_file} missing placeholder {DATA_PLACEHOLDER}")
 
-    compact_json = _serialize_for_inline_script(payload)
+    clean_payload = _sanitize_json_values(payload)
+    compact_json = _serialize_for_inline_script(clean_payload)
     rendered = template_html.replace(DATA_PLACEHOLDER, compact_json, 1)
 
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(rendered, encoding="utf-8")
+    (out_file.parent / "dashboard_payload.json").write_text(
+        json.dumps(clean_payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False),
+        encoding="utf-8",
+    )
     if out_file.resolve() == DASHBOARD_HTML_PATH.resolve():
         DASHBOARD_INDEX_PATH.write_text(rendered, encoding="utf-8")
     elif out_file.name == "gs_rai_dashboard.html":

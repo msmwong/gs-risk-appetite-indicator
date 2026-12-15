@@ -74,19 +74,32 @@ pip install --no-build-isolation --no-deps -e .
 # 1. Refresh all free public feeds, compute RAI & PCA, build payload + HTML dashboard
 gs-rai -v run --refresh
 
-# 2. Rebuild standalone HTML dashboard from cached payload
+# 2. Rebuild standalone HTML dashboard + dashboard_payload.json from cached payload
 gs-rai dashboard
 
-# 3. Print numerical calibration audit vs RAI_SAMPLE.xls and Marquee 5Y stats
+# 3. Serve locally with live POST /api/refresh endpoint (auto-detected by `↻ Refresh Data`)
+gs-rai serve --port 8765
+
+# 4. Print numerical calibration audit vs RAI_SAMPLE.xls and Marquee 5Y stats
 gs-rai audit
 
-# 4. Preview automated Weekly Briefing & Extreme Alert HTML emails locally (never sends)
+# 5. Preview automated Weekly Briefing & Extreme Alert HTML emails locally (never sends)
 gs-rai weekly --mode dry-run
 gs-rai alert --mode dry-run --force
 
-# 5. Run full pytest & zero-look-ahead causality test suite
+# 6. Run full pytest & zero-look-ahead causality test suite
 pytest -v
 ```
+
+---
+
+## On-Demand Manual Refresh (`↻ Refresh Data`)
+
+Click **`↻ Refresh Data`** in the top dashboard header anytime to trigger an update without waiting for the scheduled HKT runs:
+1. **One-Click Cloud Refresh (GitHub Actions)**: Save a fine-grained GitHub PAT (`Actions: Read and write` scoped only to `msmwong/gs-risk-appetite-indicator`) once in your browser, optionally check alert or weekly briefing email dispatch, and click **Trigger Live Cloud Refresh Now** — the page dispatches GitHub Actions, polls live run progress, and hot-reloads `dashboard_payload.json` directly into all 5 tabs.
+2. **Pull Latest Published Data (Zero-Token)**: Fetches the latest `dashboard_payload.json` from GitHub Pages (works even from an emailed offline HTML copy) and re-renders all charts in place.
+3. **Local Server Live Refresh (`gs-rai serve`)**: Automatically detected when running locally (`POST /api/refresh`).
+4. **GitHub Actions UI**: One-click link to trigger `daily_rai.yml` directly on GitHub without a token.
 
 ---
 

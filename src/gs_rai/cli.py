@@ -157,6 +157,66 @@ def cmd_audit(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_serve(args: argparse.Namespace) -> int:
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+
+    from gs_rai.config import DIST_DIR
+
+    if not (DIST_DIR / "index.html").exists():
+        build_dashboard()
+
+    refresh_lock = threading.Lock()
+
+    class _RaiHandler(SimpleHTTPRequestHandler):
+        def _send_json(self, code: int, body: dict) -> None:
+            raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def do_GET(self) -> None:
+            if self.path.split("?", 1)[0] == "/api/health":
+                self._send_json(200, {"ok": True, "mode": "local", "busy": refresh_lock.locked()})
+                return
+            super().do_GET()
+
+        def do_POST(self) -> None:
+            if self.path.split("?", 1)[0] != "/api/refresh":
+                self._send_json(404, {"ok": False, "error": "Not found"})
+                return
+            if not refresh_lock.acquire(blocking=False):
+                self._send_json(409, {"ok": False, "error": "Refresh already in progress"})
+                return
+            try:
+                ds = load_all_rai_data(refresh=True)
+                model = compute_gs_rai(ds)
+                payload = build_and_save_payload(ds, model)
+                build_dashboard()
+                self._send_json(200, {"ok": True, "payload": payload})
+            except Exception as exc:  # pragma: no cover
+                LOGGER.exception("Local on-demand refresh failed")
+                self._send_json(500, {"ok": False, "error": str(exc)})
+            finally:
+                refresh_lock.release()
+
+    handler = partial(_RaiHandler, directory=str(DIST_DIR))
+    server = ThreadingHTTPServer((args.host, args.port), handler)
+    url = f"http://{args.host}:{args.port}/"
+    print(f"Serving GS RAI interactive dashboard at {url} (POST /api/refresh enabled; Ctrl+C to stop)")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServer stopped.")
+    finally:
+        server.server_close()
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         prog="gs-rai",
@@ -174,6 +234,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     p_audit = sub.add_parser("audit", help="Print calibration scorecard vs RAI_SAMPLE.xls and Marquee 5Y benchmark")
     p_audit.set_defaults(func=cmd_audit)
+
+    p_serve = sub.add_parser("serve", help="Serve interactive dashboard locally with POST /api/refresh endpoint")
+    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p_serve.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
+    p_serve.set_defaults(func=cmd_serve)
 
     for name, fn, help_txt in (
         ("weekly", cmd_weekly, "Render or dispatch Monday Weekly GS RAI Briefing"),
