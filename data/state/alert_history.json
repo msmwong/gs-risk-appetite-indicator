@@ -1,5 +1,21 @@
 [
   {
+    "timestamp_hkt": "2026-12-18 09:12:25 HKT",
+    "as_of_date": "2026-12-16",
+    "email_type": "alert",
+    "severity": "WARNING",
+    "mode": "smtp",
+    "status": "SENT",
+    "subject": "[GS RAI WARNING] PC1 (Global growth) 5Y Extreme (-2.42\u03c3) \u2014 2026-12-16",
+    "headline": "PC1 (Global growth) 5Y Extreme (-2.42\u03c3)",
+    "trigger_count": 1,
+    "trigger_codes": [
+      "PC1_EXTREME"
+    ],
+    "fingerprint": "78cefb0fe92f88f8",
+    "preview_file": "/home/runner/work/gs-risk-appetite-indicator/gs-risk-appetite-indicator/data/processed/latest_alert_preview.html"
+  },
+  {
     "timestamp_hkt": "2026-12-17 10:02:08 HKT",
     "as_of_date": "2026-12-15",
     "email_type": "alert",
