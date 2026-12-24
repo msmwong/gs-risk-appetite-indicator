@@ -1,26 +1,26 @@
 {
-  "as_of_date": "2026-12-21",
-  "updated_at_hkt": "2026-12-23 13:50:37 HKT",
-  "rai_headline": -0.3328,
-  "rai_momentum": -0.8978,
+  "as_of_date": "2026-12-22",
+  "updated_at_hkt": "2026-12-24 10:12:41 HKT",
+  "rai_headline": -0.3489,
+  "rai_momentum": -0.9219,
   "regime_label": "Neutral / Balanced",
-  "cross_asset_corr_1m": 0.581,
+  "cross_asset_corr_1m": 0.592,
   "pcs": {
     "rai_global_growth_pc1": {
-      "value": -3.54,
-      "zscore_5y": -1.6
+      "value": -3.495,
+      "zscore_5y": -1.58
     },
     "rai_monetary_policy_pc2": {
-      "value": -3.536,
-      "zscore_5y": -0.82
+      "value": -3.576,
+      "zscore_5y": -0.84
     },
     "rai_dollar_pc3": {
-      "value": -4.281,
-      "zscore_5y": -2.48
+      "value": -4.358,
+      "zscore_5y": -2.52
     },
     "rai_euro_area_risk_pc4": {
-      "value": -2.715,
-      "zscore_5y": -2.03
+      "value": -2.519,
+      "zscore_5y": -1.9
     }
   }
 }
