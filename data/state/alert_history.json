@@ -1,5 +1,22 @@
 [
   {
+    "timestamp_hkt": "2026-12-26 09:50:34 HKT",
+    "as_of_date": "2026-12-24",
+    "email_type": "alert",
+    "severity": "CRITICAL",
+    "mode": "smtp",
+    "status": "SENT",
+    "subject": "[GS RAI CRITICAL] PC3 (Dollar) 5Y Extreme (-2.61\u03c3) \u2014 2026-12-24",
+    "headline": "PC3 (Dollar) 5Y Extreme (-2.61\u03c3)",
+    "trigger_count": 2,
+    "trigger_codes": [
+      "PC3_EXTREME",
+      "PC4_EXTREME"
+    ],
+    "fingerprint": "53c88d90e2595dde",
+    "preview_file": "/home/runner/work/gs-risk-appetite-indicator/gs-risk-appetite-indicator/data/processed/latest_alert_preview.html"
+  },
+  {
     "timestamp_hkt": "2026-12-25 10:08:29 HKT",
     "as_of_date": "2026-12-23",
     "email_type": "alert",
